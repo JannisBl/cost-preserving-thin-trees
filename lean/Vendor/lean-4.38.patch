@@ -1,0 +1,663 @@
+--- a/CslibFrontier/Computability/Machines/Turing/MultiTape/Plumbing/ReadInput.lean
++++ b/CslibFrontier/Computability/Machines/Turing/MultiTape/Plumbing/ReadInput.lean
+@@ -143 +143 @@
+-      rw [show r.core.runFrom _ 1 = r.core.step _ from rfl, core_step_of_lt r q hj' u out, ha]
++      rw [runFrom_one, core_step_of_lt r q hj' u out, ha]
+--- a/CslibFrontier/Foundations/Combinatorics/MajorityVote.lean
++++ b/CslibFrontier/Foundations/Combinatorics/MajorityVote.lean
+@@ -14 +13,0 @@
+-import CslibFrontier.Tactic.LinarithCast
+@@ -159 +158,2 @@
+-    cast_nlinarith [hG]
++    have hreal : 2 * (N : ℝ) ≤ q * (D : ℝ) := by exact_mod_cast hG
++    nlinarith only [pow_le_pow_left₀ (by positivity) hreal 2]
+--- a/CslibFrontier/Foundations/Data/List/FoldMax.lean
++++ b/CslibFrontier/Foundations/Data/List/FoldMax.lean
+@@ -20 +20 @@
+-* `List.le_foldl_max_self`: folding `max` never decreases the initial accumulator.
++* `List.frontier_le_foldl_max_self`: folding `max` never decreases the initial accumulator.
+@@ -36 +36 @@
+-theorem le_foldl_max_self (l : List α) (a : α) : a ≤ l.foldl max a :=
++theorem frontier_le_foldl_max_self (l : List α) (a : α) : a ≤ l.foldl max a :=
+--- a/HexBasic/Vector/Modify.lean
++++ b/HexBasic/Vector/Modify.lean
+@@ -18,39 +17,0 @@
+-
+-/--
+-In-place update of the element at index `i` via `f`, wrapping `Array.modify`
+-so the underlying swap-with-placeholder ownership transfer survives codegen.
+-Calling `xs.set i (f xs[i])` forces a `lean_inc` on the borrowed entry and
+-loses uniqueness on nested-array shapes (e.g. matrix rows); `modify` avoids
+-that copy when `xs` is uniquely owned.
+--/
+-@[expose, inline] def modify (xs : Vector α n) (i : Nat) (f : α → α) : Vector α n :=
+-  ⟨xs.toArray.modify i f, by simp⟩
+-
+-/-- Entrywise read of `modify`: the modified index gets `f` applied, every other
+-index is unchanged. -/
+-@[grind =] theorem getElem_modify {xs : Vector α n} {i : Nat} {f : α → α}
+-    {j : Nat} (hj : j < n) :
+-    (xs.modify i f)[j] = if i = j then f xs[j] else xs[j] := by
+-  rcases xs with ⟨a, rfl⟩
+-  simp only [modify, Vector.getElem_mk]
+-  rw [Array.getElem_modify]
+-
+-/-- The modified index of `modify` reads back `f` applied to the old value. -/
+-theorem getElem_modify_self {xs : Vector α n} {i : Nat} {f : α → α} (hi : i < n) :
+-    (xs.modify i f)[i] = f xs[i] := by
+-  rw [getElem_modify hi, ite_eq_left rfl]
+-
+-/-- Any index other than the modified one is unchanged by `modify`. -/
+-theorem getElem_modify_of_ne {xs : Vector α n} {i j : Nat} {f : α → α}
+-    (hj : j < n) (h : i ≠ j) :
+-    (xs.modify i f)[j] = xs[j] := by
+-  rw [getElem_modify hj, ite_eq_right h]
+-
+-/-- `modify` agrees with the read-then-{name}`set` form (value-level; `modify` avoids
+-the copy this form would force). -/
+-theorem modify_eq_set (xs : Vector α n) (i : Nat) (f : α → α) (h : i < n) :
+-    xs.modify i f = xs.set i (f xs[i]) := by
+-  apply Vector.ext
+-  intro j hj
+-  rw [getElem_modify hj, Vector.getElem_set]
+-  grind
+--- a/HexDeterminantMathlib/DesnanotJacobi.lean
++++ b/HexDeterminantMathlib/DesnanotJacobi.lean
+@@ -102 +102 @@
+-  simp only [auxAdjugateM, submatrix_apply, Fin.succAbove_zero, Fin.succAbove_last, one_apply]
++  simp only [auxAdjugateM, submatrix_apply, Fin.succAbove_zero, Fin.succAbove_last, Matrix.one_apply]
+@@ -110 +110 @@
+-  simp only [auxAdjugateM, auxP, mul_apply]
++  simp only [auxAdjugateM, auxP, Matrix.mul_apply]
+@@ -113 +113 @@
+-    simpa only [smul_eq_mul, Matrix.smul_apply, one_apply, mul_boole, ite_true, mul_apply] using h
++    simpa only [smul_eq_mul, Matrix.smul_apply, Matrix.one_apply, mul_boole, ite_true, Matrix.mul_apply] using h
+@@ -118 +118 @@
+-      simpa only [smul_eq_mul, Matrix.smul_apply, one_apply, mul_boole, mul_apply,
++      simpa only [smul_eq_mul, Matrix.smul_apply, Matrix.one_apply, mul_boole, Matrix.mul_apply,
+--- a/HexGramSchmidt/Int/Canonical.lean
++++ b/HexGramSchmidt/Int/Canonical.lean
+@@ -54 +54 @@
+-    simp only [Matrix.noPivotInitialState]
++    change (Matrix.gramMatrix b)[i][j] = _
+--- a/HexGramSchmidtMathlib/Basic.lean
++++ b/HexGramSchmidtMathlib/Basic.lean
+@@ -206 +206 @@
+-    | h k ih =>
++    | ind k ih =>
+--- a/HexMatrix/Basic.lean
++++ b/HexMatrix/Basic.lean
+@@ -857 +857 @@
+-    rw [hred, rows_setRow, Vector.modify_eq_set _ _ _ h, getElem_rows]
++    rw [hred, rows_setRow, Vector.modify_eq_set h, getElem_rows]
+--- a/HexMatrix/Strassen.lean
++++ b/HexMatrix/Strassen.lean
+@@ -375 +375 @@
+-      hP7 _ hP5 _ hP6 _ hP3 hP1 _ _ hP4 _ hP2 =>
++      hP7 hP5 hP6 hP3 hP1 hP4 hP2 =>
+--- a/HexMatrixMathlib/Algebra.lean
++++ b/HexMatrixMathlib/Algebra.lean
+@@ -218,2 +218 @@
+-    commutes' := fun r => by
+-      simp [Algebra.algebraMap_eq_smul_one] }
++    map_smul' := fun r A => matrixEquiv_smul r A }
+--- a/HexRowReduceMathlib/RankSpanNullspace.lean
++++ b/HexRowReduceMathlib/RankSpanNullspace.lean
+@@ -267 +267 @@
+-    rw [_root_.Matrix.rank]
++    rw [← _root_.Matrix.finrank_range_mulVecLin]
+--- a/OAI/Optimization/LinearProgramming/Compression/CircuitLayersSafe.lean
++++ b/OAI/Optimization/LinearProgramming/Compression/CircuitLayersSafe.lean
+@@ -86 +86 @@
+-        exact hvals (b+1) (Nat.succ_lt_succ hb) j)
++        simpa only [Function.iterate_succ_apply] using hvals (b+1) (Nat.succ_lt_succ hb) j)
+--- a/OAI/Optimization/LinearProgramming/Compression/MetadataNat.lean
++++ b/OAI/Optimization/LinearProgramming/Compression/MetadataNat.lean
+@@ -93 +93 @@
+-  | h n ih =>
++  | ind n ih =>
+--- a/OAI/Optimization/LinearProgramming/Compression/MinorAssignments.lean
++++ b/OAI/Optimization/LinearProgramming/Compression/MinorAssignments.lean
+@@ -12,0 +13 @@
++set_option maxRecDepth 4000
+@@ -123,0 +125,6 @@
++  have eq : (fun a b : NonzeroPairMinor D E => LinearOrder.toDecidableEq a b) =
++      (inferInstance : DecidableEq (NonzeroPairMinor D E)) := Subsingleton.elim _ _
++  have ext := all_prefixes_extend N _ _ (minorProxy_close D E fuel)
++    (fun J hJ => (minorProxy_independent_bound_all D E fuel hr J hJ).2)
++    raw hraw commit hcommit
++  rw [eq] at ext
+@@ -126,3 +133 @@
+-    all_prefixes_extend N _ _ (minorProxy_close D E fuel)
+-      (fun J hJ => (minorProxy_independent_bound_all D E fuel hr J hJ).2)
+-      raw hraw commit hcommit hrestart indices⟩
++    ext hrestart indices⟩
+--- a/OAI/Optimization/LinearProgramming/Compression/MinorNative.lean
++++ b/OAI/Optimization/LinearProgramming/Compression/MinorNative.lean
+@@ -44,2 +44,2 @@
+-    RestartTest (minorProxy D E fuel) (matrixMinorRequest D E fuel) :=
+-  nativeMinorRequest_restartTest fuel (paperRadius n + 7) (paperGrid n) (Nat.two_pow_pos _)
++    RestartTest (minorProxy D E fuel) (matrixMinorRequest D E fuel) := by
++  have h := nativeMinorRequest_restartTest fuel (paperRadius n + 7) (paperGrid n) (Nat.two_pow_pos _)
+@@ -46,0 +47,4 @@
++  have he : (fun a b : NonzeroPairMinor D E => LinearOrder.toDecidableEq a b) =
++      (inferInstance : DecidableEq (NonzeroPairMinor D E)) := Subsingleton.elim _ _
++  rw [he] at h
++  exact h
+--- a/OAI/Optimization/LinearProgramming/Compression/ProxyProgramSpec.lean
++++ b/OAI/Optimization/LinearProgramming/Compression/ProxyProgramSpec.lean
+@@ -83 +82,0 @@
+-    rw [show Nat.log2 1 = 0 by decide]
+--- a/OAI/Optimization/LinearProgramming/Compression/ServiceSlotCompare.lean
++++ b/OAI/Optimization/LinearProgramming/Compression/ServiceSlotCompare.lean
+@@ -46 +46 @@
+-    by rw [ht,hz]; exact finishCode y q _ hw,ft.index,ft.data⟩
++    by rw [ht,hz]; by_cases e : y = q <;> simpa [orderCode,e] using finishCode y q _ hw,ft.index,ft.data⟩
+--- a/OAI/Optimization/LinearProgramming/Compression/ServiceTableScan.lean
++++ b/OAI/Optimization/LinearProgramming/Compression/ServiceTableScan.lean
+@@ -115 +115 @@
+-      ((bix 0 (by decide)).trans hm.one) ((bix 2 (by decide)).trans hm.two) hf
++      ((bix 0 (by decide)).trans hm.one) ((bix 2 (by decide)).trans hm.two) (by by_cases e : y = q <;> simpa [e] using hf)
+--- a/OAI/Optimization/LinearProgramming/Elimination/Basic.lean
++++ b/OAI/Optimization/LinearProgramming/Elimination/Basic.lean
+@@ -157 +157 @@
+-  rw [A.rank_eq_finrank_span_cols, ← hs]
++  rw [← A.finrank_span_range_col, ← hs]
+--- a/OAI/Optimization/LinearProgramming/Elimination/UniformScan.lean
++++ b/OAI/Optimization/LinearProgramming/Elimination/UniformScan.lean
+@@ -131 +131 @@
+-  rw [hr,hf,← A.rank_eq_finrank_span_cols] at hcard
++  rw [hr,hf,A.finrank_span_range_col] at hcard
+--- a/OAI/Optimization/LinearProgramming/Geometry/ColumnBasis.lean
++++ b/OAI/Optimization/LinearProgramming/Geometry/ColumnBasis.lean
+@@ -39 +39 @@
+-    rw [A.rank_eq_finrank_span_cols] at h
++    rw [← A.finrank_span_range_col] at h
+@@ -96 +96 @@
+-    rw [← D.rank_eq_finrank_span_cols, hD.rank_matrix, Module.finrank_fintype_fun_eq_card]
++    rw [D.finrank_span_range_col, hD.rank_matrix, Module.finrank_fintype_fun_eq_card]
+--- a/OAI/Optimization/LinearProgramming/Geometry/RationalSubspace.lean
++++ b/OAI/Optimization/LinearProgramming/Geometry/RationalSubspace.lean
+@@ -44 +44 @@
+-    change D.rank + Module.finrank K (LinearMap.ker D.mulVecLin) = _ at h
++    rw [Matrix.finrank_range_mulVecLin] at h
+--- a/OAI/Optimization/LinearProgramming/Geometry/Triangular.lean
++++ b/OAI/Optimization/LinearProgramming/Geometry/Triangular.lean
+@@ -7,0 +8 @@
++set_option maxRecDepth 4000
+--- a/OAI/Optimization/LinearProgramming/Lattice/DyadicEntrySize.lean
++++ b/OAI/Optimization/LinearProgramming/Lattice/DyadicEntrySize.lean
+@@ -0,0 +1 @@
++import Mathlib.Algebra.Order.Field.Basic
+--- a/OAI/Optimization/LinearProgramming/PriceGame/ChargingState.lean
++++ b/OAI/Optimization/LinearProgramming/PriceGame/ChargingState.lean
+@@ -68 +68 @@
+-    (fun b i => parentPrices (y (.inr b)) (childPrices (.inr b)) i)
++    (fun b i => parentPrices (callBaseline probe (.inr b)) (childPrices (.inr b)) i)
+@@ -74 +74 @@
+-    (fun b => s.positiveMass_eq_violatedMass h history (y (.inr b)))
++    (fun b => s.positiveMass_eq_violatedMass h history (callBaseline probe (.inr b)))
+@@ -76,2 +76,5 @@
+-    ((s.fails_iff_exists_miss h history _).mp failure)
+-    (fun b hb i => s.inherited_pass_mapped h history (y (.inr b)) (childPrices (.inr b)) hb i) ?_ ?_
++    -- Supply the median explicitly to avoid unfolding the rational price comparisons.
++    ((s.fails_iff_exists_miss h history (fun i => oddMedian (fun b =>
++      parentPrices (callBaseline probe (.inr b)) (childPrices (.inr b)) i))).mp failure)
++    (fun b hb i => s.inherited_pass_mapped h history (callBaseline probe (.inr b))
++      (childPrices (.inr b)) hb i) ?_ ?_
+--- a/OAI/Optimization/LinearProgramming/PriceGame/ControlEncodingPopulation.lean
++++ b/OAI/Optimization/LinearProgramming/PriceGame/ControlEncodingPopulation.lean
+@@ -64 +64 @@
+-    rw [rat_length,weightWidth]
++    simp only [rat_length,weightWidth]
+--- a/OAI/Optimization/LinearProgramming/PriceGame/ControlReplayMachine.lean
++++ b/OAI/Optimization/LinearProgramming/PriceGame/ControlReplayMachine.lean
+@@ -102 +102 @@
+-  | succ k ih => exact ih
++  | succ k ih => rw [Function.iterate_succ_apply]; exact ih
+--- a/OAI/Optimization/LinearProgramming/PriceGame/MarketAugmentMachineBridge.lean
++++ b/OAI/Optimization/LinearProgramming/PriceGame/MarketAugmentMachineBridge.lean
+@@ -51 +51 @@
+-  rw [finishStep,sourceIndex_packSeed]
++  simp only [finishStep,sourceIndex_packSeed]
+--- a/OAI/Optimization/LinearProgramming/PriceGame/MarketBinary.lean
++++ b/OAI/Optimization/LinearProgramming/PriceGame/MarketBinary.lean
+@@ -21 +21 @@
+-theorem cell_spec (x y c : Bool) : cell x y c = BitVec.adcb x y c := by
++theorem cell_spec (x y c : Bool) : cell x y c = BitVec.Bitblast.adcb x y c := by
+@@ -38 +38 @@
+-    simp [cell_spec, BitVec.adcb, BitVec.carry_succ, BitVec.getElem_add_add_bool, Nat.mul_add]
++    simp [cell_spec, BitVec.Bitblast.adcb, BitVec.carry_succ, BitVec.getElem_add_add_bool, Nat.mul_add]
+--- a/OAI/Optimization/LinearProgramming/PriceGame/MomentConstants.lean
++++ b/OAI/Optimization/LinearProgramming/PriceGame/MomentConstants.lean
+@@ -10,0 +11 @@
++set_option maxRecDepth 4000
+--- a/OAI/Optimization/LinearProgramming/PriceGame/MomentGroups.lean
++++ b/OAI/Optimization/LinearProgramming/PriceGame/MomentGroups.lean
+@@ -9,0 +10 @@
++set_option maxRecDepth 4000
+--- a/OAI/Optimization/LinearProgramming/PrimalDual/Bits.lean
++++ b/OAI/Optimization/LinearProgramming/PrimalDual/Bits.lean
+@@ -113 +113 @@
+-    | empty => simp [width, height]; rfl
++    | empty => simp [width, height]
+--- a/OAI/Optimization/LinearProgramming/Recovery/BitRestart.lean
++++ b/OAI/Optimization/LinearProgramming/Recovery/BitRestart.lean
+@@ -43 +43 @@
+-    | h f ih =>
++    | ind f ih =>
+--- a/OAI/Optimization/LinearProgramming/Recovery/ConstraintBases.lean
++++ b/OAI/Optimization/LinearProgramming/Recovery/ConstraintBases.lean
+@@ -76 +76 @@
+-    change E.rank + Module.finrank K (LinearMap.ker E.mulVecLin) = _ at hn
++    rw [Matrix.finrank_range_mulVecLin] at hn
+--- a/OAI/Optimization/LinearProgramming/Recovery/Kernel.lean
++++ b/OAI/Optimization/LinearProgramming/Recovery/Kernel.lean
+@@ -26 +26,2 @@
+-  · exact (Matrix.rank_self_mul_transpose A).ge
++  · simp only [Matrix.finrank_range_mulVecLin]
++    exact (Matrix.rank_self_mul_transpose A).ge
+@@ -66 +67 @@
+-    change Module.finrank K (LinearMap.ker A.mulVecLin) ≤ Pᵀ.rank at h
++    rw [Matrix.finrank_range_mulVecLin] at h ⊢
+@@ -119 +120 @@
+-    change Gᵀ.rank + H.rank = _ at rank_nullity
++    simp only [Matrix.finrank_range_mulVecLin] at rank_nullity
+--- a/OAI/Optimization/LinearProgramming/Recovery/MeasuredLoop.lean
++++ b/OAI/Optimization/LinearProgramming/Recovery/MeasuredLoop.lean
+@@ -26 +26 @@
+-    | h n ih =>
++    | ind n ih =>
+--- a/OAI/Optimization/LinearProgramming/Recovery/PhysicalRestart.lean
++++ b/OAI/Optimization/LinearProgramming/Recovery/PhysicalRestart.lean
+@@ -54 +54 @@
+-    | h left ih =>
++    | ind left ih =>
+--- a/SmoothedSDP/EllipsoidCover.lean
++++ b/SmoothedSDP/EllipsoidCover.lean
+@@ -9 +9 @@
+-private theorem initial_inside {z w : K → ℝ} (hz : z ⬝ᵥ z ≤ ((2 : ℝ) ^ b) ^ 2)
++theorem initial_inside {z w : K → ℝ} (hz : z ⬝ᵥ z ≤ ((2 : ℝ) ^ b) ^ 2)
+--- a/SmoothedSDP/EllipsoidDet.lean
++++ b/SmoothedSDP/EllipsoidDet.lean
+@@ -0,0 +1 @@
++import Mathlib.Algebra.Order.Star.Real
+--- a/SmoothedSDP/EllipsoidPlan.lean
++++ b/SmoothedSDP/EllipsoidPlan.lean
+@@ -2 +1,0 @@
+-import SmoothedSDP.UniformCode
+--- a/SmoothedSDP/SlackCostField.lean
++++ b/SmoothedSDP/SlackCostField.lean
+@@ -1 +1,11 @@
+-import SmoothedSDP.PerturbedSize
++import Mathlib.Data.Rat.Lemmas
++import Mathlib.Data.Nat.Size
++import Mathlib.Analysis.Matrix.PosDef
++import Mathlib.Algebra.Order.Star.Real
++import Mathlib.Tactic.FieldSimp
++import Mathlib.Tactic.Linarith
++import Mathlib.Tactic.Positivity
++
++namespace SmoothedSDP
++variable {N : ℕ} {x : ℝ}
++
+@@ -39,0 +50 @@
++end SmoothedSDP
+--- a/OAI/Analysis/MatrixSigning/Calculus/NormSmulRightId.lean
++++ b/OAI/Analysis/MatrixSigning/Calculus/NormSmulRightId.lean
+@@ -35 +35 @@
+-lemma norm_apply_bilinear_le : ‖ContinuousLinearMap.apply ℝ F (E := G)‖ ≤ 1 := by
++lemma norm_apply_bilinear_le : ‖ContinuousLinearMap.apply ℝ F (E' := G)‖ ≤ 1 := by
+@@ -48 +48 @@
+-    (ContinuousLinearMap.apply ℝ G (E := F)) hg hf hC hB
++    (ContinuousLinearMap.apply ℝ G (E' := F)) hg hf hC hB
+--- a/OAI/Analysis/MatrixSigning/Complexity/StoredBits.lean
++++ b/OAI/Analysis/MatrixSigning/Complexity/StoredBits.lean
+@@ -473 +473 @@
+-open scoped MatrixOrder Matrix.Norms.Frobenius
++open scoped ComplexOrder MatrixOrder Matrix.Norms.Frobenius
+--- a/OAI/Analysis/MatrixSigning/Matrices/FDerivTightPart.lean
++++ b/OAI/Analysis/MatrixSigning/Matrices/FDerivTightPart.lean
+@@ -63,0 +64 @@
++set_option maxHeartbeats 1200000 in
+--- a/OAI/Analysis/MatrixSigning/Matrices/OperatorNormSquare.lean
++++ b/OAI/Analysis/MatrixSigning/Matrices/OperatorNormSquare.lean
+@@ -13 +13 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.L2Operator
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.L2Operator
+--- a/OAI/Analysis/MatrixSigning/Matrices/Pivot.lean
++++ b/OAI/Analysis/MatrixSigning/Matrices/Pivot.lean
+@@ -56 +56 @@
+-    | inl j => cases j; simp [scalarPivot, Matrix.fromBlocks, Matrix.mul_apply]
++    | inl j => cases j; simp [scalarPivot, Function.swap, Matrix.fromBlocks, Matrix.mul_apply]
+@@ -58 +58 @@
+-      simp [scalarPivot, Matrix.fromBlocks, Matrix.mul_apply]
++      simp [scalarPivot, Function.swap, Matrix.fromBlocks, Matrix.mul_apply]
+@@ -64 +64 @@
+-      simp [scalarPivot, Matrix.fromBlocks, Matrix.mul_apply]
++      simp [scalarPivot, Function.swap, Matrix.fromBlocks, Matrix.mul_apply]
+@@ -67 +67 @@
+-      simp [scalarPivot, Matrix.fromBlocks, Matrix.mul_apply, Matrix.one_apply, pivotSchur]
++      simp [scalarPivot, Function.swap, Matrix.fromBlocks, Matrix.mul_apply, Matrix.one_apply, pivotSchur]
+--- a/OAI/Analysis/MatrixSigning/Matrices/Sandwich.lean
++++ b/OAI/Analysis/MatrixSigning/Matrices/Sandwich.lean
+@@ -50,0 +51 @@
++set_option maxHeartbeats 1000000 in
+--- a/OAI/Analysis/MatrixSigning/Optimization/ComplexValueProgram.lean
++++ b/OAI/Analysis/MatrixSigning/Optimization/ComplexValueProgram.lean
+@@ -60,2 +60 @@
+-  simp only [← sub_eq_add_neg,sub_nonneg]
+-  tauto
++  simp only [← sub_eq_add_neg,sub_nonneg,and_assoc]
+--- a/OAI/Analysis/MatrixSigning/Optimization/FaceStencil.lean
++++ b/OAI/Analysis/MatrixSigning/Optimization/FaceStencil.lean
+@@ -34 +34 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.Frobenius ContDiff
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.Frobenius ContDiff
+--- a/OAI/Analysis/MatrixSigning/Optimization/FixedPart.lean
++++ b/OAI/Analysis/MatrixSigning/Optimization/FixedPart.lean
+@@ -14 +14 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.Frobenius
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.Frobenius
+@@ -76 +76 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.Frobenius
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.Frobenius
+--- a/OAI/Analysis/MatrixSigning/Optimization/NormalizedRun.lean
++++ b/OAI/Analysis/MatrixSigning/Optimization/NormalizedRun.lean
+@@ -18 +18 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.Frobenius
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.Frobenius
+@@ -102 +102 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.Frobenius
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.Frobenius
+--- a/OAI/Analysis/MatrixSigning/Optimization/RealExtendCube.lean
++++ b/OAI/Analysis/MatrixSigning/Optimization/RealExtendCube.lean
+@@ -12 +12 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.Frobenius ContDiff
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.Frobenius ContDiff
+--- a/OAI/Analysis/MatrixSigning/Optimization/Transition.lean
++++ b/OAI/Analysis/MatrixSigning/Optimization/Transition.lean
+@@ -62 +62 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.Frobenius
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.Frobenius
+--- a/OAI/Analysis/MatrixSigning/Potential/C1Rational.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/C1Rational.lean
+@@ -30 +30 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.Frobenius ContDiff
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.Frobenius ContDiff
+--- a/OAI/Analysis/MatrixSigning/Potential/CoarseBudget.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/CoarseBudget.lean
+@@ -6,0 +7,2 @@
++
++set_option maxHeartbeats 1200000
+@@ -30 +32 @@
+-  exact (contDiff_apply ℝ ℝ i).smul contDiff_const
++  exact (contDiff_apply ℝ (fun _ : Fin N => ℝ) i).smul contDiff_const
+@@ -37 +39 @@
+-    (contDiffAt_psi (hx i)).comp x (contDiffAt_apply ℝ ℝ i x)
++    (contDiffAt_psi (hx i)).comp x (contDiffAt_apply ℝ (fun _ : Fin N => ℝ) i x)
+--- a/OAI/Analysis/MatrixSigning/Potential/Coordinates.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/Coordinates.lean
+@@ -46,0 +47 @@
++set_option maxHeartbeats 1200000 in
+--- a/OAI/Analysis/MatrixSigning/Potential/DerivPathObjective.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/DerivPathObjective.lean
+@@ -6,0 +7,2 @@
++
++set_option maxHeartbeats 1200000
+--- a/OAI/Analysis/MatrixSigning/Potential/FacePotential.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/FacePotential.lean
+@@ -6,0 +7,2 @@
++
++set_option maxHeartbeats 1200000
+@@ -29 +31 @@
+-    (contDiffAt_psi (strip_interior hσ (hx i))) (contDiffAt_apply ℝ ℝ i x)
++    (contDiffAt_psi (strip_interior hσ (hx i))) (contDiffAt_apply ℝ (fun _ : Fin N => ℝ) i x)
+--- a/OAI/Analysis/MatrixSigning/Potential/FaceState.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/FaceState.lean
+@@ -14 +14 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.Frobenius ContDiff
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.Frobenius ContDiff
+--- a/OAI/Analysis/MatrixSigning/Potential/FaceValueDirectionVariations.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/FaceValueDirectionVariations.lean
+@@ -20,0 +21 @@
++set_option maxHeartbeats 1200000 in
+--- a/OAI/Analysis/MatrixSigning/Potential/FreezePotential.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/FreezePotential.lean
+@@ -13 +13 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.Frobenius
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.Frobenius
+--- a/OAI/Analysis/MatrixSigning/Potential/JetBoundProjection.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/JetBoundProjection.lean
+@@ -6,0 +7,2 @@
++
++set_option maxHeartbeats 1200000
+@@ -59,0 +62,11 @@
++private lemma jetBound_inner_trace {F : Type*} [NormedAddCommGroup F] [InnerProductSpace ℝ F]
++    (a : F) (p : E →L[ℝ] F) {z : E} {B : ℝ} (hpB : JetBound p z B)
++    (ha : ‖innerSL ℝ a‖ ≤ 2*B) :
++    JetBound (fun v => inner ℝ a (p v)-1) z (2*B*B+1) := by
++  have htrace := hpB.linear_comp (innerSL ℝ a) p.contDiff.contDiffAt ha
++  have hh := htrace.sub
++    ((innerSL ℝ a).contDiff.contDiffAt.comp z p.contDiff.contDiffAt)
++    (contDiffAt_const (c := (1:ℝ))) (JetBound.const (1:ℝ) z)
++  simp only [Function.comp_def,norm_one] at hh
++  exact hh
++
+@@ -65,6 +78 @@
+-  have htrace := hpB.linear_comp (innerSL ℝ (identityPair d)) p.contDiff.contDiffAt (norm_tracePair_le hd)
+-  have hh := htrace.sub
+-    ((innerSL ℝ (identityPair d)).contDiff.contDiffAt.comp z p.contDiff.contDiffAt)
+-    (contDiffAt_const (c := (1:ℝ))) (JetBound.const (1:ℝ) z)
+-  simp only [Function.comp_def,norm_one] at hh
+-  exact hh
++  exact jetBound_inner_trace (identityPair d) p hpB (norm_tracePair_le hd)
+--- a/OAI/Analysis/MatrixSigning/Potential/Line.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/Line.lean
+@@ -46 +46 @@
+-  exact (contDiffAt_psi (hx i)).comp x (contDiffAt_apply ℝ ℝ i x)
++  exact (contDiffAt_psi (hx i)).comp x (contDiffAt_apply ℝ (fun _ : Fin N => ℝ) i x)
+--- a/OAI/Analysis/MatrixSigning/Potential/NormCoordinate.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/NormCoordinate.lean
+@@ -55 +55 @@
+-  exact (jetBound_psi hσ hz).comp_linear ((ContinuousLinearMap.proj i).comp L)
++  exact JetBound.comp_linear (x := z) (f := psi) ((ContinuousLinearMap.proj i).comp L)
+@@ -56,0 +57 @@
++    (jetBound_psi hσ hz)
+--- a/OAI/Analysis/MatrixSigning/Potential/NormPotential.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/NormPotential.lean
+@@ -12 +12 @@
+-open scoped BigOperators MatrixOrder Matrix.Norms.Frobenius
++open scoped BigOperators ComplexOrder MatrixOrder Matrix.Norms.Frobenius
+--- a/OAI/Analysis/MatrixSigning/Potential/ObjectiveVarsCLM.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/ObjectiveVarsCLM.lean
+@@ -68,4 +68,2 @@
+-  have hi : HasFDerivAt (fun w : Vars d => (b,w)) (ContinuousLinearMap.inr ℝ E (Vars d)) z := by
+-    convert (hasFDerivAt_const b z).prodMk (hasFDerivAt_id z) using 1 <;> rfl
+-  have hh := (hF.differentiableAt (by norm_num)).hasFDerivAt.comp z hi
+-  have he := hh.unique (hasFDerivAt_kktSystem ε (S b) (η b) z hX hY)
++  have he := CurrentKS.KKT.partial_fderiv (F := F) (a := b) (z := z)
++    (hF.differentiableAt (by norm_num)) (hasFDerivAt_kktSystem ε (S b) (η b) z hX hY)
+--- a/OAI/Analysis/MatrixSigning/Potential/Pack.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/Pack.lean
+@@ -6,0 +7,2 @@
++
++set_option maxHeartbeats 1200000
+--- a/OAI/Analysis/MatrixSigning/Potential/Parameters.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/Parameters.lean
+@@ -37,0 +38,22 @@
++private lemma coordSmooth {E : Type*} {F G : Type}
++    [NormedAddCommGroup E] [NormedSpace ℝ E]
++    [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedAddCommGroup G] [NormedSpace ℝ G]
++    {n : WithTop ℕ∞} {v : E → F} {b : E} (p : F →L[ℝ] G) (hv : ContDiffAt ℝ n v b) :
++    ContDiffAt ℝ n (fun y => p (v y)) b :=
++  p.contDiff.contDiffAt.comp b hv
++
++private lemma innerCoordSmooth {E : Type*} {F G : Type}
++    [NormedAddCommGroup E] [NormedSpace ℝ E]
++    [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedAddCommGroup G] [InnerProductSpace ℝ G]
++    {n : WithTop ℕ∞} {v : E → F} {b : E} (a : G) (p : F →L[ℝ] G) (hv : ContDiffAt ℝ n v b) :
++    ContDiffAt ℝ n (fun y => inner ℝ a (p (v y)) - 1) b :=
++  ((innerSL ℝ a).contDiff.contDiffAt.comp b (coordSmooth p hv)).sub contDiffAt_const
++
++private lemma pairSmooth {E : Type*} {F G : Type}
++    [NormedAddCommGroup E] [NormedSpace ℝ E]
++    [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedAddCommGroup G] [NormedSpace ℝ G]
++    {n : WithTop ℕ∞} {u v : E → F} {b : E} (a : (F × F) ≃L[ℝ] G)
++    (hu : ContDiffAt ℝ n u b) (hv : ContDiffAt ℝ n v b) :
++    ContDiffAt ℝ n (fun y => a (u y,v y)) b :=
++  a.contDiff.contDiffAt.comp b (hu.prodMk hv)
++
+@@ -44,7 +66,6 @@
+-  have ht := (tCoord d).contDiff.contDiffAt.comp b hv
+-  have hx := (xCoord d).contDiff.contDiffAt.comp b hv
+-  have hy := (yCoord d).contDiff.contDiffAt.comp b hv
+-  have hm := (mCoord d).contDiff.contDiffAt.comp b hv
+-  have hn := (nCoord d).contDiff.contDiffAt.comp b hv
+-  have hr := (((innerSL ℝ (identityPair d)).contDiff.contDiffAt.comp b
+-      ((pCoord d).contDiff.contDiffAt.comp b hv)).sub (contDiffAt_const (c := (1 : ℝ))))
++  have ht := coordSmooth (tCoord d) hv
++  have hx := coordSmooth (xCoord d) hv
++  have hy := coordSmooth (yCoord d) hv
++  have hm := coordSmooth (mCoord d) hv
++  have hn := coordSmooth (nCoord d) hv
++  have hr := innerCoordSmooth (identityPair d) (pCoord d) hv
+@@ -53 +74 @@
+-  have hfu := (pairEquiv d).symm.contDiff.contDiffAt.comp b (hfx.prodMk hfy)
++  have hfu := pairSmooth (pairEquiv d).symm hfx hfy
+@@ -56 +77 @@
+-  have hgp := (pairEquiv d).symm.contDiff.contDiffAt.comp b (hgx.prodMk hgy)
++  have hgp := pairSmooth (pairEquiv d).symm hgx hgy
+--- a/OAI/Analysis/MatrixSigning/Potential/PathObjectiveFirst.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/PathObjectiveFirst.lean
+@@ -6,0 +7,2 @@
++
++set_option maxHeartbeats 1200000
+--- a/OAI/Analysis/MatrixSigning/Potential/ResponseInputSub.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/ResponseInputSub.lean
+@@ -64,0 +65 @@
++set_option maxHeartbeats 1200000 in
+--- a/OAI/Analysis/MatrixSigning/Potential/StatePsi.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/StatePsi.lean
+@@ -5,0 +6,2 @@
++
++set_option maxHeartbeats 1200000
+--- a/OAI/Analysis/MatrixSigning/Potential/StateR.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/StateR.lean
+@@ -6,0 +7,2 @@
++
++set_option maxHeartbeats 1200000
+--- a/OAI/Analysis/MatrixSigning/Potential/Vars.lean
++++ b/OAI/Analysis/MatrixSigning/Potential/Vars.lean
+@@ -18,3 +17,0 @@
+-
+-local instance : NormedAddCommGroup (Vars d) := inferInstance
+-local instance : NormedSpace ℝ (Vars d) := inferInstance
+@@ -44,0 +42,13 @@
++private lemma inner_comp_deriv {E F : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
++    [NormedAddCommGroup F] [InnerProductSpace ℝ F] (a : F) (z : E) (p : E →L[ℝ] F) :
++    HasFDerivAt (fun v => inner ℝ a (p v) - 1) ((innerSL ℝ a).comp p) z :=
++  ((innerSL ℝ a).hasFDerivAt.comp z p.hasFDerivAt).sub_const 1
++
++private lemma pair_deriv {E F G : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
++    [NormedAddCommGroup F] [NormedSpace ℝ F] [NormedAddCommGroup G] [NormedSpace ℝ G]
++    (a : (F × F) ≃L[ℝ] G) (z : E) {f g : E → F} {p q : E →L[ℝ] F}
++    (h : HasFDerivAt f p z) (k : HasFDerivAt g q z) :
++    HasFDerivAt (fun x => a (f x,g x)) (a.toContinuousLinearMap.comp (p.prod q)) z :=
++  a.hasFDerivAt.comp z (h.prodMk k)
++
++set_option maxHeartbeats 500000 in
+@@ -51 +61 @@
+-  have hr := (((innerSL ℝ (identityPair d)).hasFDerivAt.comp z (pCoord d).hasFDerivAt).sub_const 1)
++  have hr := inner_comp_deriv (identityPair d) z (pCoord d)
+@@ -54 +64 @@
+-  have hfu := (pairEquiv d).symm.hasFDerivAt.comp z (hfx.prodMk hfy)
++  have hfu := pair_deriv (pairEquiv d).symm z hfx hfy
+@@ -57 +67 @@
+-  have hgp := (pairEquiv d).symm.hasFDerivAt.comp z (hgx.prodMk hgy)
++  have hgp := pair_deriv (pairEquiv d).symm z hgx hgy
+@@ -60 +70,2 @@
+-  convert hf using 1 <;> try rfl
++  refine hf.congr_fderiv ?_
++  symm
+--- a/OAI/Combinatorics/ThinTrees/Coarea.lean
++++ b/OAI/Combinatorics/ThinTrees/Coarea.lean
+@@ -355 +355 @@
+-      exact G.clamped_variation_lower hk _ (hab i) (hu i) (hv i)
++      exact G.clamped_variation_lower hk (fun u => l1dist (X u) (z i)) (hab i) (hu i) (hv i)
+--- a/OAI/Combinatorics/ThinTrees/Continuation/Domain.lean
++++ b/OAI/Combinatorics/ThinTrees/Continuation/Domain.lean
+@@ -117,2 +117,3 @@
+-  apply Continuous.sub _ continuous_const
+-  apply continuous_finsetSum
++  refine Continuous.sub (continuous_finsetSum (f := fun e (x : ResponseSpace n m) =>
++    lowerCapacity κ t (u e) (x.2 e) * Partitions.crossingIndicator p (H.left e) (H.right e))
++    Finset.univ ?_) continuous_const
+--- a/OAI/Combinatorics/ThinTrees/Continuation/Search.lean
++++ b/OAI/Combinatorics/ThinTrees/Continuation/Search.lean
+@@ -72 +72 @@
+-    _  ≤  ∑i, |encode c F i| := CurrentKS.RationalSDP.norm_le_sum_abs _
++    _  ≤  ∑i, |encode c F i| := CurrentKS.RationalSDP.norm_le_sum_abs (WithLp.toLp 2 (encode c F))
+--- a/OAI/Combinatorics/ThinTrees/DeterminantCalculus.lean
++++ b/OAI/Combinatorics/ThinTrees/DeterminantCalculus.lean
+@@ -126 +126 @@
+-  simp
++  simp [Polynomial.eval_finsetSum]
+--- a/OAI/Combinatorics/ThinTrees/Interlacing.lean
++++ b/OAI/Combinatorics/ThinTrees/Interlacing.lean
+@@ -112 +112 @@
+-  · rw [coeff_add, coeff_smul, coeff_smul]
++  · rw [coeff_add, Polynomial.coeff_smul, Polynomial.coeff_smul]
+@@ -127 +127 @@
+-      simp only [f,coeff_add,coeff_smul,smul_eq_mul]
++      simp only [f,coeff_add,Polynomial.coeff_smul,smul_eq_mul]
+@@ -133 +133 @@
+-      simp only [f,coeff_add,coeff_smul,smul_eq_mul]
++      simp only [f,coeff_add,Polynomial.coeff_smul,smul_eq_mul]
+@@ -209 +209 @@
+-  · simp only [finsetSum_coeff,coeff_smul,smul_eq_mul]
++  · simp only [finsetSum_coeff,Polynomial.coeff_smul,smul_eq_mul]
+--- a/OAI/Combinatorics/ThinTrees/Iteration.lean
++++ b/OAI/Combinatorics/ThinTrees/Iteration.lean
+@@ -30 +30 @@
+-    | h r ih =>
++    | ind r ih =>
+--- a/OAI/Combinatorics/ThinTrees/Metric/AssignedCharging.lean
++++ b/OAI/Combinatorics/ThinTrees/Metric/AssignedCharging.lean
+@@ -100 +100 @@
+-  exact G.routed_variation_lower _ hB.2.2.1.2.1.le hconn hu hv
++  exact G.routed_variation_lower (fun u => normDistance (X u) (X B.shell.center)) hB.2.2.1.2.1.le hconn hu hv
+--- a/OAI/Combinatorics/ThinTrees/Metric/CompactDuality.lean
++++ b/OAI/Combinatorics/ThinTrees/Metric/CompactDuality.lean
+@@ -47,3 +47,5 @@
+-lemma pdBox_closed (B : Matrix (Fin n) (Fin n) ℝ) : IsClosed (pdBox B) :=
+-  (isClosed_matrixAbove _).inter (isClosed_le
+-    (by simpa only [mul_one] using trace_pairing_continuous (1 : Matrix (Fin n) (Fin n) ℝ)) continuous_const)
++lemma pdBox_closed (B : Matrix (Fin n) (Fin n) ℝ) : IsClosed (pdBox B) := by
++  have ht : Continuous (fun D : Matrix (Fin n) (Fin n) ℝ => D.trace) := by
++    simpa only [mul_one] using trace_pairing_continuous (1 : Matrix (Fin n) (Fin n) ℝ)
++  exact (isClosed_matrixAbove ((1/4:ℝ) • B)).inter
++    (isClosed_le ht (continuous_const (y := B.trace)))
+--- a/OAI/Combinatorics/ThinTrees/Metric/ConeRepresentation.lean
++++ b/OAI/Combinatorics/ThinTrees/Metric/ConeRepresentation.lean
+@@ -140 +140 @@
+-  simpa only [Matrix.trace,diag_apply,mul_apply,linearTraceMatrix] using hf.symm
++  simpa only [Matrix.trace,diag_apply,Matrix.mul_apply,linearTraceMatrix] using hf.symm
+--- a/OAI/Combinatorics/ThinTrees/Metric/ConicDuality.lean
++++ b/OAI/Combinatorics/ThinTrees/Metric/ConicDuality.lean
+@@ -99 +99 @@
+-  simp only [diag_apply,mul_apply,transpose_apply,qform,mulVec,dotProduct]
++  simp only [diag_apply,Matrix.mul_apply,transpose_apply,qform,mulVec,dotProduct]
+--- a/OAI/Combinatorics/ThinTrees/Records.lean
++++ b/OAI/Combinatorics/ThinTrees/Records.lean
+@@ -1,0 +2,2 @@
++
++set_option maxHeartbeats 1600000
+@@ -148 +150 @@
+-  exact G.routed_variation_lower _ hB.2.2.1.2.1.le hconn hu hv
++  exact G.routed_variation_lower (fun u => l1dist (X u) (X B.shell.center)) hB.2.2.1.2.1.le hconn hu hv
+--- a/OAI/Combinatorics/ThinTrees/RootBound.lean
++++ b/OAI/Combinatorics/ThinTrees/RootBound.lean
+@@ -51,2 +50,0 @@
+-    ext i j
+-    simp

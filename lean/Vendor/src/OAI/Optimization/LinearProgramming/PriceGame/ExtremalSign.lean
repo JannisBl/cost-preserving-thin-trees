@@ -1,0 +1,24 @@
+-- Adapted for this Lean toolchain and module system. See Vendor/README.md.
+module
+
+public import OAI.Optimization.LinearProgramming.PriceGame.ControlEndpoint
+public import OAI.Optimization.LinearProgramming.PriceGame.ControlDispatchMachine
+
+@[expose] public section
+
+/-! # The anchored hidden-sign oracle algorithm (Theorem 1.3). -/
+
+namespace OAI
+namespace Optimization
+namespace LinearProgramming
+namespace PriceGame
+
+/-- One fixed finite bit program recovers the hidden sign on every valid adaptive
+transcript and obeys the same polynomial internal bit clock for every possible reply. -/
+theorem extremalSignRecovery : OracleSpec.ExtremalSignRecovery :=
+  Control.extremalSignRecovery_of_campaignProcedure Control.Native.dispatchProcedure
+
+end PriceGame
+end LinearProgramming
+end Optimization
+end OAI

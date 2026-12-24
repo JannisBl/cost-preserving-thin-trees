@@ -1,0 +1,143 @@
+version: v0.4
+
+project:
+  name: Cost-preserving globally thin spanning trees and exact edge marginals
+  authors: [Jannis Blauth, Rico Zenklusen]
+  responsible_maintainers: [Jannis Blauth, Rico Zenklusen]
+  license: Apache-2.0
+  description: >-
+    For a point x in the spanning tree polytope and a signed edge cost vector,
+    we construct a tree in the minimal face containing x whose cost is at most
+    the cost of x. On every cut simultaneously, the number of tree edges is at
+    most an absolute constant C times the x-mass of the cut. For the same C,
+    we construct a distribution on at most max(1, |E|) globally C-thin trees
+    in that face with edge marginals exactly x. For rational inputs the
+    constructions run in deterministic polynomial time in the binary input
+    length and the distribution has rational weights. The formalization also
+    proves the face-preserving and matroid prize-preserving rounding results
+    used in the construction.
+
+classification:
+  arxiv: [math.CO, cs.DS]
+  msc2020: [05C05, 05C85, 90C27]
+
+sources:
+  - title: Cost-preserving globally thin spanning trees and exact edge marginals
+    type: paper
+    location: manuscript/main.tex
+    relationship: formalizes
+    note: The accompanying manuscript and its PDF are in the repository's manuscript directory.
+  - title: A framework for cost-preserving rounding with applications to laminar thin trees
+    authors: [J. Blauth, R. Zenklusen]
+    id: https://arxiv.org/abs/2611.18399
+    type: paper
+    relationship: adapts
+    note: Reduction of signed-cost rounding to face and prize guarantees.
+  - title: A polynomial-time construction of strong thin trees
+    authors: [OpenAI]
+    location: https://github.com/openai/math/tree/main/preprints/A-polynomial-time-construction-of-strong-thin-trees-September-23-2026
+    type: paper
+    relationship: adapts
+    note: The prize argument uses the zero-cost case of Corollary 7.1.
+  - title: A unified framework for light spanners
+    authors: [H. Le, S. Solomon]
+    id: https://arxiv.org/abs/2008.10582
+    type: paper
+    relationship: adapts
+    note: The formalization proves the specialized spanner bound used for halving.
+  - title: Kadison–Singer in deterministic polynomial time
+    authors: [E. Ezeunala, H. Jiang]
+    id: https://arxiv.org/abs/2609.17266v2
+    type: paper
+    relationship: background
+    note: Source of the signing estimate used in the manuscript.
+
+related_formalizations:
+  - id: https://github.com/openai/math/tree/25d68c071b4859f800ddbe07a3d51f37830104d2/lean
+    relationship: builds-on
+    note: Matrix signing, rational linear programming and the algorithmic strong thin tree theorem.
+  - id: https://github.com/TTYmath/SDPFeasibility_Lean/tree/0c41fec78ee01ededc0bfe4387f330e11d06c3a5
+    relationship: adapts
+    note: Rational ellipsoid covering and size bounds.
+  - id: https://github.com/cslib-community/cslib-frontier/tree/5e816ba8342765c4069008e6625e332419e23779
+    relationship: builds-on
+    note: Multitape complexity, arithmetic, flow algorithms and RAM simulation.
+
+status:
+  scope: >-
+    Statements.lean proves the thirteen numbered results indexed in lean/README.md.
+    Comparator covers the four results of Section 1 including their computational
+    guarantees. The counts below exclude the four intentional placeholders in
+    the independent statement file Challenge.lean.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: [propext, Classical.choice, Quot.sound]
+
+automation:
+  methods:
+    - method: agent
+      models: ["GPT-Astra 6.3"]
+      tool_setup: "Lean 4.38.0-rc1, Lake, Mathlib and CSLib."
+  notes: >-
+    Jannis Blauth and Rico Zenklusen (both at ETH Zurich)
+    provided the prompts. GPT-Astra 6.3 obtained the main
+    mathematical result, wrote the manuscript and formalized
+    all thirteen numbered results in Lean 4. The formalization
+    builds on existing Lean developments described in
+    related_formalizations.
+
+review:
+  status: agent-reviewed
+  reviewers: ["GPT-Astra 6.3"]
+  notes: >-
+    The manuscript underwent two independent AI reviews
+    conducted in separate sessions without access to the
+    Lean formalization or each other's reports. The reviews
+    covered all thirteen numbered results, their supporting
+    arguments, applications of external theorems and
+    polynomial-time guarantees. A separate AI review compared the
+    four main results in Section 1 of the manuscript (Theorems 1.1,
+    1.3 and 1.4 and Corollary 1.2) with their formal statements and
+    definitions in Challenge.lean.
+
+fidelity:
+  divergences: >-
+    Lean proves the rational signing bound with constant 40 using the verified
+    OpenAI algorithm. For graphic partition and submodular minimization it
+    uses rank minimization with transfers and an ellipsoid algorithm for the
+    Lovász extension. The terminal program uses a direct proof of the required
+    ellipsoid guarantee. See the discussion of assumptions, real limits and
+    implementation differences in lean/ProofGuide.md.
+
+alignment:
+  namespace: ThinTrees.Paper
+  statements:
+    - source: Theorem 1.1
+      lean: ThinTrees.Paper.cost_preserving
+      module: Statements
+      status: proved
+      note: One tree meets the face, cut and signed-cost guarantees simultaneously.
+    - source: Corollary 1.2
+      lean: ThinTrees.Paper.exact_marginals
+      module: Statements
+      status: proved
+      note: The same constant works for signed rounding and exact marginals.
+    - source: Theorem 1.3
+      lean: ThinTrees.Paper.face_preserving
+      module: Statements
+      status: proved
+      note: Thin spanning tree in the minimal face of the input point.
+    - source: Theorem 1.4
+      lean: ThinTrees.Paper.prize_preserving
+      module: Statements
+      status: proved
+      note: >-
+        For a point in a matroid independence polytope with mass at least one
+        on every nontrivial cut, nonnegative prizes and 0 < η < 1, an independent
+        set retains at least a 1 − η fraction of the fractional prize and has
+        thinness at most K/η^20. The machine uses an independence oracle and
+        includes the ceiling of 1/η in unary in the input length.
+
+acknowledgements: >-
+  The proofs use Lean, Mathlib, CSLib and the external developments credited
+  in lean/Vendor/README.md. The manuscript contains the full bibliography.

@@ -1,0 +1,2134 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=28mm]{geometry}
+\usepackage{xcolor}
+\usepackage{xurl}
+\definecolor{darkblue}{rgb}{0,0,0.55}
+\usepackage[hypertexnames=false,colorlinks=true,linkcolor=darkblue,citecolor=darkblue,urlcolor=darkblue,filecolor=darkblue]{hyperref}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\numberwithin{equation}{section}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\diag}{diag}
+\newcommand{\R}{\mathbb R}
+\newcommand{\cF}{\mathcal F}
+\newcommand{\cP}{\mathcal P}
+\newcommand{\cM}{\mathcal M}
+\newcommand{\cB}{\mathcal B}
+\newcommand{\one}{\mathbf 1}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\allowdisplaybreaks[1]
+\emergencystretch=2em
+\setcounter{tocdepth}{1}
+\title{Cost-preserving globally thin spanning trees\\and exact edge marginals\thanks{%
+\textbf{AI disclosure.} The main result and the write-up were obtained by GPT-Astra 6.3 in response to
+prompts from Jannis Blauth and Rico Zenklusen (both at ETH Zurich).
+All formal statements have been formalized in Lean~4 by GPT-Astra 6.3.}}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-4.5em}
+\begin{abstract}
+Given a rational point $x$ of the spanning tree polytope, we
+deterministically construct in polynomial time a distribution
+with edge marginals $x$ supported on globally $C$-thin spanning
+trees, for an absolute constant $C$. We first show how to round
+$x$ within its minimal face without increasing a given linear
+cost. To this end, we follow the framework of Blauth and
+Zenklusen~\cite{BZ}, which reduces such cost-preserving rounding
+to two rounding problems without cost: finding a thin spanning tree
+in a prescribed face of the spanning tree polytope, and finding a
+thin independent set that retains a constant fraction of a
+nonnegative prize. We solve both problems for globally thin trees.
+For the first, we adapt the approach of OpenAI~\cite{OpenAI} for
+constructing strong thin trees so that the resulting tree lies in
+the prescribed face. For the second, we give a deterministic
+construction that works for an arbitrary matroid and retains any
+prescribed fraction less than one of the prize.
+\end{abstract}
+
+\section{Introduction and the reduction to two rounding theorems}\label{sec:intro}
+
+Let $G=(V,E)$ be a connected undirected graph and let
+$Q=\operatorname{conv}\{\chi^T:T\text{ is a spanning tree }\allowbreak\text{of }G\}$.
+For $S\subseteq V$, let $E(S)$ and $\delta(S)$ denote the edges
+with both endpoints and exactly one endpoint in $S$, respectively.
+For $x\in\R^E$ and $D\subseteq E$ write $x(D)=\sum_{e\in D}x_e$.
+For $x\in Q$ let $F_Q(x)$ be the minimal face of $Q$ containing $x$. An edge set $H$ is \emph{globally $C$-thin}
+with respect to $x$ if
+\[
+         |H\cap\delta(S)|\le C x(\delta(S))
+                   \qquad(\varnothing\ne S\subsetneq V).
+\]
+The same set must satisfy all these inequalities.
+
+\begin{theorem}[Cost-preserving globally thin trees]\label{thm:cost}
+There is an absolute constant $C$ such that for every $x\in Q$
+and $c\in\R^E$ there is a globally $C$-thin spanning tree $T$
+with respect to $x$ satisfying
+\[
+             \chi^T\in F_Q(x)
+             \qquad\text{and}\qquad
+             c(T)\le c^\top x .
+\]
+For rational $x$ and $c$ such a tree can be found deterministically
+in polynomial time.
+\end{theorem}
+
+\begin{corollary}[Exact edge marginals]\label{cor:marginals}
+Let $C$ be the constant in Theorem~\ref{thm:cost}. For every
+$x\in Q$ there are globally $C$-thin spanning trees
+$T_1,\ldots,T_k$ with respect to $x$, with $\chi^{T_i}\in F_Q(x)$,
+and positive real
+numbers $\lambda_1,\ldots,\lambda_k$ such that
+\[
+  k\le\max\{1,|E|\},\qquad
+  \sum_{i=1}^k\lambda_i=1,\qquad
+  \sum_{i=1}^k\lambda_i\chi^{T_i}=x.
+\]
+For rational $x$ such a distribution with rational coefficients
+can be found deterministically in polynomial time.
+\end{corollary}
+
+We measure running times in the binary encoding length of the
+input. Theorem~\ref{thm:cost} allows signed costs. In particular,
+taking $c=-p$ for any rational prize vector $p\ge0$ gives a globally thin tree
+in $F_Q(x)$ with $p(T)\ge p^\top x$.
+
+\subsection{Approach}
+
+Constant-thin spanning trees with respect to $x$ can already be
+constructed in polynomial time~\cite{OpenAI}. The difficulty in
+Theorem~\ref{thm:cost} is to obtain such a tree without
+increasing the cost $c^\top x$. We follow the framework of Blauth
+and Zenklusen~\cite{BZ}, which reduces exact cost preservation to
+two rounding problems.
+
+The reduction rests on Lagrangian duality. Minimize $c^\top z$
+over $F_Q(x)$ subject to the thinness constraints relaxed by a
+factor of two, and let $z^*$ be an optimal solution. Dualizing the
+relaxed constraints turns the cost $c$ into a combined objective
+$c+p$ with a nonnegative prize vector $p$, and $z^*$ minimizes
+$c+p$ over $F_Q(x)$. Since $c+p$ is constant on the minimal face
+$F_Q(z^*)$, every spanning tree $T$ with $\chi^T\in F_Q(z^*)$ has
+the same combined value as $z^*$. Complementary slackness gives
+$p^\top z^*=2p^\top x$. Hence it suffices to find such a tree that
+is thin with respect to $z^*$ and collects at least half of the
+prize $p^\top z^*$, because then $p(T)\ge p^\top x$ and therefore
+$c(T)\le c^\top x$. Thinness with respect to $z^*$ implies
+thinness with respect to $x$ up to a factor of two.
+
+Thus we need a thin tree in a prescribed face that retains a
+constant fraction of a nonnegative prize. Matroid augmentation
+splits this task further. It suffices to find, separately, a thin
+tree in the face and a thin forest that is independent in the
+matroid of this face and retains a constant fraction of the prize.
+Extending the forest to a tree of the face using only edges of the
+thin tree keeps the prize and adds the two thinness factors. These
+two problems are exactly the two ingredients stated next. The
+first one is a face-preserving version of the strong thin tree
+construction of OpenAI~\cite{OpenAI}. In the second one, the face
+constraint is encoded in the matroid, so we state it for an
+arbitrary matroid.
+
+\subsection{The two ingredients and the face matroid}
+
+For $z\in Q$ let $\cM_z$ denote the refinement of the graphic
+matroid whose base polytope is $F_Q(z)$. Its bases are precisely
+the trees in that face. This matroid has a polynomial-time
+independence oracle by \cite[Lemma~A.1]{BZ}. We give the graphic
+construction in Section~\ref{sec:product}. Every $z\in Q$ satisfies
+$z(\delta(S))\ge1$ for every nontrivial cut, since every spanning
+tree crosses it. Moreover, $z$ belongs to the base polytope of
+$\cM_z$. Thus we can apply Theorem~\ref{thm:prize} below with
+$x=z$ and $\cM=\cM_z$. The resulting set is a forest extendible
+to a tree of $F_Q(z)$.
+
+We state the two ingredients here and prove them in
+Sections~\ref{sec:face} and~\ref{sec:prize}, respectively.
+
+\begin{theorem}[Face-preserving globally thin tree]\label{thm:face}
+There is an absolute constant $C_{\rm f}$ such that for every
+$x\in Q$ there is a spanning tree $T$ with
+\begin{align}
+ \chi^T&\in F_Q(x),\label{eq:face}\\
+ |T\cap\delta(S)|&\le C_{\rm f}x(\delta(S))
+   &&(\varnothing\ne S\subsetneq V).\label{eq:thin}
+\end{align}
+For rational $x$ such a tree can be found deterministically in
+polynomial time.
+\end{theorem}
+
+Let $P(\cM)$ be the convex hull of the incidence vectors of
+independent sets of a matroid $\cM$ on $E$.
+
+\begin{theorem}[Deterministic approximate prize preservation]\label{thm:prize}
+For every $0<\eta<1$ there is a constant
+$C_{\rm p}(\eta)=O(\eta^{-20})$ with the following property. Let
+$x\in P(\cM)$ satisfy $x(\delta(S))\ge1$ for every
+$\varnothing\ne S\subsetneq V$, and let $p\in\R^E_{\ge0}$.
+There is an independent set $I$ of $\cM$ with
+\begin{align*}
+ p(I)&\ge(1-\eta)p^\top x,\\
+ |I\cap\delta(S)|&\le C_{\rm p}(\eta)x(\delta(S))
+                 &&(\varnothing\ne S\subsetneq V).
+\end{align*}
+For rational data, a deterministic algorithm with an independence
+oracle for $\cM$ finds such a set in time polynomial in the input
+length and $1/\eta$, counting each oracle call as one operation.
+The implicit constant is absolute.
+\end{theorem}
+
+The two ingredients are proved independently. Our proof of
+Theorem~\ref{thm:prize} in Section~\ref{sec:prize} needs a globally
+thin spanning tree, but not one in a prescribed face. We obtain it
+from the thin and cheap rounding of OpenAI~\cite[Corollary~7.1]{OpenAI}
+with zero costs, so it does not rely on Theorem~\ref{thm:face}.
+
+\subsection{From the two ingredients to exact cost preservation}
+
+\begin{proof}[Proof of Theorem~\ref{thm:cost}]
+We use Theorem~2.2 of Blauth and Zenklusen~\cite{BZ}. It applies
+to a matroid with a polynomial-time independence oracle and a
+nonnegative matrix $A$. Its condition~(ii) asks for two
+polynomial-time algorithms that work for every refinement $\cM'$
+of the matroid and every point $z$ in the base polytope of $\cM'$.
+The first returns an independent set $I$ of $\cM'$ with
+$p(I)\ge\alpha p^\top z$ for a given prize vector $p\ge0$ and
+$A\chi^I\le\beta_1Az+d_1\one$. The second returns a basis $B$ of
+$\cM'$ with $A\chi^B\le\beta_2Az+d_2\one$. Under this condition,
+\cite[Theorem~2.2]{BZ} yields, for every cost vector $c$, a basis
+$T$ of the matroid with $c(T)\le c^\top x$ and
+$A\chi^T\le\frac{\beta_1+\beta_2}{\alpha}Ax+(d_1+d_2)\one$.
+
+We take the matroid $\cM_x$ and the matrix $A$ whose rows are the
+incidence vectors of all nontrivial cuts of $G$. A basis $T$ of
+$\cM_x$ is a spanning tree with $\chi^T\in F_Q(x)$, and
+$A\chi^T\le C\,Ax$ states that $T$ is globally $C$-thin with
+respect to $x$. To verify condition~(ii), let $\cM'$ be a
+refinement of $\cM_x$ and let $z$ lie in its base polytope. This
+base polytope is a face of $Q$ containing $z$, so it contains
+$F_Q(z)$. Hence the tree given by Theorem~\ref{thm:face} for $z$
+is a basis of $\cM'$, which gives the second algorithm with
+$\beta_2=C_{\rm f}$ and $d_2=0$. Theorem~\ref{thm:prize} with
+$\cM=\cM'$, $x=z$ and $\eta=1/2$ gives the first algorithm with
+$\alpha=1/2$, $\beta_1=C_{\rm p}(1/2)$ and $d_1=0$. Consequently
+\cite[Theorem~2.2]{BZ} gives the desired tree with
+$C=2(C_{\rm f}+C_{\rm p}(1/2))$.
+
+It remains to make the algorithm polynomial, since $A$ has
+exponentially many rows. The proof of \cite[Theorem~2.2]{BZ}
+calls the proof of \cite[Theorem~2.1]{BZ} in
+\cite[Section~3.1]{BZ}. There, one solves the linear
+program~(4) of~\cite{BZ}, which in our setting reads
+$\min\{c^\top z : z\in F_Q(x),\ Az\le 2Ax\}$, and uses the
+optimal dual multipliers of the constraints $Az\le 2Ax$ to define
+the prize vector. We replace these constraints by the edge bounds
+$z_e\le 2x_e$ for all $e\in E$, and define the prize vector
+$p\ge0$ as their optimal dual multipliers. The argument
+in~\cite[Section~3.1]{BZ} uses only three properties of the
+replaced constraints, where $z^*$ denotes an optimal solution of
+the modified program. First, $x$ is feasible, which holds since
+$x\ge0$. Second, $p^\top z^*=2p^\top x$, which follows from
+complementary slackness, $p_e(z^*_e-2x_e)=0$ for all $e\in E$.
+Third, $Az^*\le 2Ax$, which holds since $z^*\le 2x$ and $A$ is
+nonnegative. Hence the argument goes through unchanged.
+
+The modified program and its dual can be solved in polynomial
+time using polynomial-size extended formulations for the spanning
+tree polytopes in the decomposition of $F_Q(x)$ from
+Section~\ref{sec:product}. Since $\eta=1/2$ is fixed in
+Theorem~\ref{thm:prize}, the entire algorithm is deterministic and
+runs in polynomial time.
+\end{proof}
+
+\subsection{From exact cost preservation to exact marginals}
+
+\begin{proof}[Proof of Corollary~\ref{cor:marginals}]
+Apply the argument of Blauth and Zenklusen~\cite[proof of
+Corollary~B.1]{BZ} to the family of globally $C$-thin spanning
+trees in $F_Q(x)$ with respect to $x$, using Theorem~\ref{thm:cost}
+for the cost guarantee. To obtain the support bound, take a basic feasible
+solution of the resulting linear program. If $|V|\ge2$, summing
+the edge marginal equations gives $|V|-1$ times the normalization
+equation, since every spanning tree has $|V|-1$ edges. Hence the
+rank is at most $|E|$. If $|V|=1$, the empty tree suffices.
+\end{proof}
+
+\section{Proof of the face-preserving thin tree theorem}\label{sec:face}
+
+Our proof of Theorem~\ref{thm:face} follows the approach of
+OpenAI~\cite[Sections~3--6]{OpenAI}. In each step they select
+at most slightly more than half the edges of every cut so that
+the selected edges still contain almost half as many edge-disjoint
+spanning trees as before. To preserve the face we need to
+maintain a packing of spanning trees in each of several
+contracted graphs, whereas the cuts we want to control are those
+of the original graph. The main new ingredient is a way to refine
+the decomposition into contracted graphs so that a single
+auxiliary quadratic form on the original vertex set suffices
+for all of them.
+
+Recall that $Q$ is described by nonnegativity, $x(E)=|V|-1$, and
+$x(E(S))\le |S|-1$ for all nonempty $S\subseteq V$.
+Hence \eqref{eq:face} requires that $T$ use only edges in the support
+of $x$ and that $T[S]$ be connected whenever $x(E(S))=|S|-1$.
+We call such a nonempty set $S$ \emph{tight}.
+
+To appreciate the difficulty of obtaining both guarantees, consider
+a single nontrivial tight set $U$. To satisfy its tight constraint
+we can find a spanning tree in $G[U]$ and one in $G/U$ and take
+their union. What can we say about the thinness of this union if
+both trees are thin in their respective graphs? Consider a cut
+$\delta(S)$ with $\varnothing\ne S\subsetneq U$. In $G/U$ we have
+lost the distinction between edges leaving $U$ at a vertex in $S$
+and those leaving $U$ at a vertex in $U\setminus S$. In particular,
+a bound on the degree of the contracted vertex only gives us a bound
+in terms of $x(\delta(U))$, which may be arbitrarily large compared
+to $x(\delta(S))$. This issue already arises for a single contraction.
+
+\paragraph{Our approach.}
+We start with a collection of edge-disjoint spanning trees, where
+we allow several distinguishable copies of an edge. Each tree
+satisfies \eqref{eq:face}, and their average is dominated by $2x$.
+Our main step takes a collection of $t$ trees and finds almost $t/2$
+trees among their edges, using at most slightly more than half of
+the edges across \emph{every} cut. We can iterate this step because
+the relative error decreases as an inverse power of $t$.
+
+There are two requirements on the edges that we keep in such a step.
+We need an upper bound on how many of them cross each cut of $G$.
+At the same time we need lower bounds on how many of them cross each
+partition in each of the contracted graphs. We encode these two types
+of requirements in different coordinates of a single vector per edge
+and apply a rank-one matrix discrepancy theorem. In this way the
+\emph{same} choice of edges satisfies both requirements.
+
+The crucial point is to obtain sufficiently short vectors. For the
+coordinates corresponding to a contracted graph we can do this using
+the packing of trees in that graph. For the coordinates corresponding
+to $G$ we construct an auxiliary quadratic form. We first derive the theorem
+from two bounds on this form and then construct it.
+
+\subsection{The spanning tree problems defining the face}\label{sec:product}
+
+We delete all edges with $x_e=0$. Tight sets can be found in
+polynomial time by minimum cuts. In each current graph maximize
+$x(E(W))-|W|$ with two specified distinct vertices inside $W$
+and a third outside, trying all triples and testing for value
+$-1$. This is a maximum closure problem. Give each edge node
+weight $x_e$ and require its two endpoint nodes, of weight $-1$
+each. Join the source to positive nodes and negative nodes to
+the sink with capacities equal to their absolute weights. Use
+arcs of capacity larger than the sum of absolute weights for
+implications and forced memberships. A minimum cut maximizes the
+weight of the closed set on the source side.
+
+If $U$ is a proper tight set with
+$|U|\ge2$, the face defined by its tight constraint is the Cartesian
+product of the spanning tree polytopes of $G[U]$ and $G/U$.
+Indeed, every spanning tree on this face restricts to a tree on $U$
+and projects to a tree in $G/U$. Conversely, we can combine any two
+such trees. We discard loops after a contraction and keep parallel
+edges distinct.
+
+Apply this operation recursively to the two graphs, always using
+the restriction of $x$ to the corresponding edge set. At termination
+all coordinates are positive and all proper nonsingleton set
+inequalities in each graph are strict. Hence $x$ is in the relative
+interior of the resulting product. This proves that the product
+describes precisely $F_Q(x)$, including the tight constraints that
+we did not explicitly use.
+
+It will be convenient to describe this decomposition by a laminar
+family $\cF$ containing $V$ and all singletons. For a nonsingleton
+$F\in\cF$, let $\cP_F$ consist of the maximal members of $\cF$
+properly contained in $F$. We call them the \emph{children} of $F$.
+The graph associated with $F$ has vertex set $\cP_F$ and consists of
+the edges in $E(F)$ with endpoints in different children. We refer
+to this graph as the \emph{quotient at $F$}. Each edge occurs in
+exactly one quotient, namely at the smallest member of $\cF$
+containing both its endpoints. We always remember its endpoints
+in $G$. In sums indexed by $F$ we only consider nonsingleton
+members of $\cF$.
+
+This gives the oracle for $\cM_x$ used in Section~\ref{sec:intro}.
+The matroid is the direct sum of the graphic matroids of the
+quotients, with the deleted zero coordinates as loops. Independence
+is therefore tested by checking acyclicity in each quotient.
+
+We will further restrict our choices by deleting edges and
+\emph{refining} the family. More precisely, we may choose a proper
+subset $W$ of at least two vertices of a quotient, introduce the
+union of the members of $W$ into $\cF$, and replace that quotient
+by its subgraph induced by $W$ and the contraction of $W$.
+The set we introduce need not be tight for $x$. What matters is
+that any choice of a tree in each new quotient still gives a tree
+in the old one. We call a spanning tree obtained by combining
+quotient trees \emph{compatible} with the current decomposition.
+In particular, every compatible spanning tree satisfies \eqref{eq:face}.
+
+\paragraph{Tree packings.}
+For rational $q\ge0$ we say that a graph has
+\emph{strength at least $q$} if it admits
+a fractional packing of spanning trees of total weight $q$ with
+unit edge capacities. We use the following form of the spanning
+tree packing theorem of Nash-Williams and Tutte.
+A graph has strength at least $q$ if and only if every partition
+into $k$ nonempty parts has at least $q(k-1)$ edges between parts.
+For integral $q$ one can then find $q$ edge-disjoint spanning trees.
+The fractional statement follows by scaling by a common
+denominator, which we use only for the existence proof.
+
+To find edge-disjoint spanning trees, we use the matroid partition
+algorithm~\cite[Theorem~14]{Terao} with one copy of the graphic
+matroid per forest. Independence is tested by checking
+acyclicity. Thus in a graph $H=(W,D)$ given by explicit edge
+copies we can find $b$ edge-disjoint forests of maximum total
+size in time polynomial in $|W|+|D|+b$.
+
+We will also use that for $b=\lceil q\rceil$ the union of these
+forests retains strength at least $q$ whenever $H$ has strength
+at least $q$. Indeed, by the matroid union theorem of
+Edmonds~\cite[Theorem~1]{Edmonds}, their total size is
+\[
+  \min_{U\subseteq D}\bigl(|D\setminus U|+b(|W|-k(U))\bigr),
+\]
+where $k(U)$ is the number of components of $(W,U)$. For a
+minimizer $U$, the forests must therefore use every edge outside
+$U$, and each forest must span every component of $(W,U)$ with
+edges of $U$. Hence we have $b$ edge-disjoint spanning trees
+inside each component and all edges between components.
+Project the original fractional packing onto the graph obtained
+by contracting these components and prune each
+projection to a tree. Combine this packing with $q$ units of
+the internal tree packings, for instance by taking the product
+of their normalized distributions. This gives the assertion.
+
+Let $m=|E|$ and $n=|V|$, and assume $n\ge2$ as otherwise the result
+is immediate. Make $\lfloor 2m x_e\rfloor$ copies of every edge $e$.
+Consider any partition of the vertices of a quotient into $k\ge2$
+parts. The $x$-value of edges between parts is at least $k-1$,
+since the restriction of $x$ belongs to the corresponding spanning
+tree polytope. Thus there are at least
+\[
+                   2m(k-1)-m\ \ge\ m(k-1)
+\]
+copies between parts. In every quotient we can therefore find $m$
+edge-disjoint spanning trees. By combining trees of the same index
+we obtain $m$ compatible trees. Their union $A$ satisfies
+$|A\cap\delta(S)|/m\le 2x(\delta(S))$ for all $S\subseteq V$.
+We generate at most $2m(n-1)$ copies, irrespective of the
+denominators of $x$.
+
+\subsection{The two properties needed for halving}
+
+At the beginning of a step let $A$ be the union of the $t$ given
+spanning trees $T_1,\ldots,T_t$, using distinct copies of repeated
+edges. All counts include multiplicities. Forgetting copy indices,
+put $y=t^{-1}\sum_i\chi^{T_i}$. Each $\chi^{T_i}$ lies in $F_Q(y)$
+since its coefficient is positive. Conversely, any face containing
+all these vectors contains $y$ and hence $F_Q(y)$. In particular,
+if the trees lie in $F_Q(x)$, then $F_Q(y)\subseteq F_Q(x)$
+without the algorithm needing $x$ as input.
+
+For brevity write $A(S)=|A\cap\delta(S)|$. Fix a vertex $v_0$ and
+identify a potential on $V$ vanishing at $v_0$ with a vector in
+$\R^{n-1}$. Let $b_{uv}$ be the incidence vector of $uv$ with the
+coordinate of $v_0$ removed, and set
+\[
+        P_{uv}=b_{uv}b_{uv}^{\top},\qquad
+        P_A=\sum_{e\in A}P_e .
+\]
+We use either orientation of an edge. For a symmetric matrix $L$
+on this space, let $L(S)=\one_S^\top L\one_S$, where we take the
+indicator of the shore avoiding $v_0$. Thus $P_A(S)=A(S)$.
+We write $\preceq$ for the positive semidefinite order.
+
+\begin{lemma}[Auxiliary quadratic form]\label{lem:form}
+For all sufficiently large $t$, given $G$ and the list of trees,
+we can construct in deterministic polynomial time a system of
+quotients, a set $A_1\subseteq A$ of retained copies and a rational
+positive semidefinite matrix $L$ with the following properties.
+\begin{enumerate}
+\item In each quotient the retained copies are the union of $b$
+edge-disjoint spanning trees, where $1\le b\le t$ and
+$b\ge t-205t^{7/8}$. Any choice of one spanning tree per retained
+quotient combines without repeated original edges to a spanning
+tree with incidence vector in $F_Q(y)$. We also return $b$
+edge-disjoint trees in this face with union $A_1$.
+\item $L(S)\le22 A(S)$ for every $S\subseteq V$.
+\item $L\succeq \frac12 t^{1/12} P_e$ for every $e\in A_1$.
+\end{enumerate}
+\end{lemma}
+
+To interpret the last two properties, notice that the last one
+bounds the squared difference of the potentials at the endpoints
+of \emph{each} edge in $A_1$ by $2t^{-1/12}$ times the energy of
+the potential under $L$. We only need to bound this energy from
+above on cut indicators. Allowing ourselves to choose $L$ subject
+to this weaker upper bound is important in the construction.
+
+\subsection{Halving the packing}\label{sec:halving}
+
+We use the following consequence of the rank-one matrix discrepancy
+theorem of Ezeunala and Jiang~\cite[Theorem~1.1]{EJ}. Their bound
+has constant $13$. We only need constant $40$ for matrices
+$H_e=v_ev_e^\top$ with rational $v_e$. One can deterministically find
+signs $\sigma_e\in\{-1,1\}$ in polynomial time such that
+\begin{equation}\label{eq:signing}
+ \left\|\sum_e\sigma_e H_e\right\|
+ \le 40\left\|\sum_e H_e^2\right\|^{1/2}.
+\end{equation}
+Here and below matrix norms are operator norms. In particular, for
+$\sum_e H_e\preceq I$ and $\|v_e\|^2\le\alpha$,
+the right-hand side is at most $40\sqrt\alpha$, since
+$H_e^2=\|v_e\|^2 H_e$.
+
+Take $A_1$ and $L$ from Lemma~\ref{lem:form}.
+Set $M=P_A+L$ and choose an invertible $W_0$ with $W_0 M W_0^\top=I$.
+The vectors $W_0 b_e$ for $e\in A_1$ have sum of outer products at
+most $I$. Moreover, each has squared norm at most $2t^{-1/12}$ by
+the last property of the lemma. Hence \eqref{eq:signing} will allow
+us to control the cut sizes. To ensure that sufficiently many
+compatible spanning trees remain, we will add further coordinates
+to these vectors.
+
+\begin{lemma}\label{lem:frame}
+Let $b,p\ge1$ be integers and let $H$ be the union of $b$
+edge-disjoint spanning trees on $p$ vertices. We can associate
+to its edges vectors $u_e\in\R^{p-1}$
+such that
+\[
+ \sum_{e\in E(H)}u_eu_e^\top=I,\qquad
+ \|u_e\|^2\le\frac{1+1/b}{b}.
+\]
+For every partition into $k$ parts, the vectors of edges internal
+to the parts span a space of dimension at most $p-k$.
+Each coordinate is a rational multiple of the square root of a
+nonnegative rational. For any integer $h\ge0$, we can approximate
+these coordinates to absolute error $2^{-h}$ by rationals with
+numerator and denominator of absolute value at most $2^{h+2}$,
+deterministically in time polynomial in the input size and $h$.
+\end{lemma}
+
+\begin{proof}
+For $p=1$ there are no edges. Otherwise $b\le |E(H)|$.
+Denote by $a_e$ the reduced incidence vectors in $H$. We will
+rescale each $a_e$ by a positive scalar and then apply the same
+invertible transformation to all vectors. This preserves the
+asserted dimension bound, which holds for incidence vectors by
+summing the ranks within the parts.
+
+For weights $\lambda_e>0$ put $S=\sum_e\lambda_e a_ea_e^\top$.
+Choosing $W$ with $WSW^\top=I$ and setting
+$u_e=\sqrt{\lambda_e}W a_e$ gives the first equality. It remains
+to choose the weights so that the squared norms
+$\lambda_e a_e^\top S^{-1}a_e$ are sufficiently small.
+Start with all weights equal to one and consider
+\[
+            \Phi=\log\det S-\frac1b\sum_{e\in E(H)}\log\lambda_e .
+\]
+By Cauchy--Binet, $\det S$ is the sum over spanning trees of the
+products of their edge weights. This sum is at least the geometric
+mean of the products for the given $b$ trees. Hence $\Phi\ge0$,
+and initially $\Phi\le |E(H)|$.
+
+Whenever the squared norm of some $u_e$ exceeds $(1+1/b)/b$,
+multiply $\lambda_e$ by $1-c$, where $c=1/(4b^2)$.
+By the matrix determinant lemma the change in $\Phi$ is
+\[
+ \log(1-c\|u_e\|^2)-\frac1b\log(1-c)
+ \le -\frac{c}{b^2}+\frac{c^2}{b}\le-\frac1{8b^4}.
+\]
+All tests use rational arithmetic. The bound on the number of
+updates also bounds the bit lengths of the weights polynomially.
+The change of coordinates described below gives the asserted
+square roots. Each coordinate has magnitude at most two, so
+$h+1$ bisections of $[0,2]$ for its magnitude, followed by
+restoring its sign, suffice for both precision bounds.
+\end{proof}
+
+Apply Lemma~\ref{lem:frame} to the $b$ trees in each quotient
+separately, using a different block of coordinates for each quotient.
+Extend $u_e$ by zeros in the other blocks. For $e\in A_1$ let
+\[
+                 v_e=\frac{1}{\sqrt2}(W_0 b_e,u_e).
+\]
+Then $\sum_{e\in A_1} v_ev_e^\top\preceq I$, by applying
+$(a+b)^2\le2a^2+2b^2$ to the two blocks, and
+$\max_e\|v_e\|^2=O(t^{-1/12})$.
+We can therefore find a signing with
+\[
+       \eta:=\left\|\sum_{e\in A_1}\sigma_e v_ev_e^\top\right\|
+                   =O(t^{-1/24}).
+\]
+
+\paragraph{The upper bound on cuts.}
+Write $A^+=\{e\in A_1:\sigma_e=1\}$. Restricting to the first
+block and undoing the change of coordinates gives
+\[
+            P_{A^+}\preceq \tfrac12 P_{A_1}+\eta M .
+\]
+In particular, $A^+(S)\le(1/2+23\eta) A(S)$ for all $S\subseteq V$.
+
+\paragraph{The lower bound on the number of trees.}
+In each quotient the sum of $u_eu_e^\top$ over the edges of $A^+$
+is at least $(1/2-\eta)I$. Fix a partition into $k$ parts and
+project onto the orthogonal complement of the span of all vectors
+of internal edges. This space has dimension at least $k-1$.
+Taking the trace after projection, we obtain
+\[
+  \frac{1+1/b}{b}\cdot
+  |\{e\in A^+\text{ in this quotient joining distinct parts}\}|
+       \ \ge\ (1/2-\eta)(k-1).
+\]
+Consequently we can pack at least
+$\lfloor(1/2-\eta)b/(1+1/b)\rfloor$ trees in each quotient.
+Choose $t'$ to be the largest common packing size subject to
+$t'\le\lfloor t/2\rfloor$. This gives
+$t'\ge (1/2-O(t^{-1/24}))t$.
+
+\paragraph{Precision.}
+All changes of coordinates above can be computed by rational
+$LDL^\top$ elimination followed by inverse square roots of the
+positive diagonal entries. The triangular factors and their
+inverses have polynomial bit length by the determinant bounds
+on minors. Each coordinate is thus a rational number times the
+square root of a positive rational. Approximate the $v_e$ by
+rational vectors $\widehat v_e$ so that
+$\sum_e\|\widehat v_e\widehat v_e^\top-v_ev_e^\top\|\le b^{-2}$.
+For instance, in dimension $d$ absolute coordinate accuracy
+$1/(100 b^2(1+|A|)(1+d))$ suffices by the triangle inequality,
+and is obtained by bisection. The rational outer products now
+have sum at most $(1+b^{-2})I$ and maximum norm $O(t^{-1/12})$.
+Applying \eqref{eq:signing} to these rank-one matrices and adding
+the approximation error proves the claimed bound on $\eta$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:face} assuming Lemma~\ref{lem:form}]
+Starting with the packing constructed above, replace $A$ by the
+union $A'$ of $t'$ compatible trees found in $A^+$. We have
+\[
+ \frac{A'(S)}{t'}
+ \le \frac{t}{t'}(1/2+23\eta)\frac{A(S)}t
+ \le (1+O(t^{-1/24}))\frac{A(S)}t
+ \qquad \text{for all }S\subseteq V .
+\]
+As the number of trees at least halves, the product of these
+factors is bounded by an absolute constant. Indeed, summing the
+errors in reverse order gives a geometric series.
+Once the number of trees is bounded by a constant, we may return
+any remaining tree, losing at most this constant compared with
+the average. The initial average was dominated by $2x$.
+Initially each tree has incidence vector in $F_Q(x)$. If this
+holds at the start of a step, then $F_Q(y)\subseteq F_Q(x)$.
+By Lemma~\ref{lem:form} this applies to every tree we recombine
+after signing. Thus the final tree satisfies \eqref{eq:face}.
+
+There are $O(\log(m+1))$ steps. We detail at the end of the proof
+of Lemma~\ref{lem:form} how to implement the stopping rule without
+knowing the implicit constants. For real $x$ the existence statement
+follows by approximating $x$ by rational points in its face and
+taking a subsequence on which the output tree is constant.
+\end{proof}
+
+\subsection{Refining the laminar family}\label{sec:split}
+
+We turn to the proof of Lemma~\ref{lem:form}. At each halving step
+we construct the decomposition of Section~\ref{sec:product} anew
+at $y$. Its coordinates are edge multiplicities divided by $t$,
+so this takes polynomial time given just $G$ and the trees.
+Each $T_i$ restricts to a tree in every quotient since
+$\chi^{T_i}\in F_Q(y)$. Within this step we refine this family,
+keeping $t$ and $A$ fixed in all bounds.
+
+\paragraph{Why refine the family?}
+Suppose we could construct a form satisfying the two matrix
+inequalities of Lemma~\ref{lem:form} for all but $o(t)$ edges
+in each quotient. Deleting these exceptional edges would cost us
+at most $o(t)$ trees, regardless of how many quotients there are.
+For this it is essential to control the number of exceptions in
+each quotient separately. Even a very small fraction of all edges
+could contain all edges of one quotient.
+
+We will benefit from the freedom to change what constitutes one
+quotient. If a large part of a quotient is connected to the rest
+through very few edges, we would like to solve a separate spanning
+tree problem on this part. There is a similar reason to split
+when the connection goes through very few \emph{vertices}. Indeed,
+a single vertex of a quotient may correspond to an arbitrarily
+large subset of $V$, and a cut in $G$ may split this subset.
+We first describe the refinement we can afford. We will only
+perform a refinement when one of two specific tests asks for it.
+The first test concerns a given cut of $G$. The second concerns
+pairs of edges in the same quotient and gives a bound valid for
+all cuts. Section~\ref{sec:geometry} shows how to choose the pairs,
+and Section~\ref{sec:matrix} uses both tests to construct the form.
+
+For ease of reference we collect our parameters here.
+\[
+ \tau=\lceil t^{7/8}\rceil,\qquad
+ \kappa=\lceil t^{1/3}\rceil,\qquad
+ \gamma=\lceil t^{1/12}\rceil,\qquad
+ B=\lceil t^{1/4}\rceil .
+\]
+The parameter $\tau$ controls the loss in the number of trees
+due to refinements. The factor $\kappa$ is the saving we obtain
+in the two cut estimates below. We will use this saving to
+obtain $L\succeq(\gamma/2)P_e$ with at most $2B$ exceptions
+in each quotient.
+
+\paragraph{The refinement rule.}
+For each quotient maintain a subgraph $H_F$ using only copies
+in $A$, of strength at least $q_F$, initially $q_F=t$.
+We refer to an edge copy with its original endpoints as a
+\emph{record}, and to the vertices of a quotient as \emph{sites}.
+A link of $H_F$ represents one record. The sets of records of
+the different quotients are disjoint. By Section~\ref{sec:product}
+we can restrict $H_F$ to a union of $\lceil q_F\rceil\le t$
+forests retaining strength $q_F$. Orienting each forest towards
+roots of its components assigns a tail to each link, with at most
+$t$ links assigned to each site.
+
+Partition the sites into $U,W,D$ with $1\le s=|U|\le |W|$.
+Write $m=|D|$ for the number of omitted sites in this test and
+$j$ for the number of links between $U$ and $W$. A refinement
+is allowed if
+\begin{equation}\label{eq:adaptive-face-split}
+ j+t(m-1)_+ < \frac{\tau s}{\lceil s^{1/4}\rceil},
+ \qquad a_+=\max\{a,0\}.
+\end{equation}
+For a nonsingleton set of sites $Y$, we measure density by the
+number of links induced by $Y$ divided by $|Y|-1$, even before
+we know whether those links connect $Y$. A single omission is
+free because then $|U\cup D|-1=s$.
+We need only the refinements exhibited by the tests below.
+
+Set $q=q_F$ and assume inductively that $q\ge t/2$. In a packing
+of weight $q$, at most $q(|W|+m-1)$ units lie inside $W\cup D$.
+Consequently $U\cup D$ spans at least $qs-j$ links. The denominator
+$s+m-1$ is positive, since for $s=1,m=0$ the minimum cut has
+size at least $q>\tau$ for large $t$. Its density is at least
+$q'=q-2\tau/\lceil s^{1/4}\rceil$. Indeed its shortfall from
+$q$ is at most $(j+q(m-1))/(s+m-1)$ and $s+m-1\ge s/2$.
+
+Choose an inclusion-minimal nonsingleton set $Y\subseteq U\cup D$
+of density at least $q'$. To find it, try excluding one site at a
+time and test for the existence of such a subset in what remains.
+Maximize $|E_{H_F}(Y)|-q'|Y|$ with each possible pair forced
+inside, using the closure calculation of Section~\ref{sec:product}.
+For any partition of $Y$ into $k\ge2$ parts, minimality bounds
+the internal links of the parts by $q'(|Y|-k)$ in total. Hence
+$Y$ has strength at least $q'$. Introduce $Y$ as a new inner
+quotient, with its sites understood as subsets of $V$, and
+contract it in the old quotient. Projecting and pruning the old
+packing preserves strength $q$ in the contraction. Trim the two
+graphs by the forest construction above.
+
+The new inner rank is at most $(1+\tau/t)s$ by
+\eqref{eq:adaptive-face-split}, while the outer rank is at least
+$s$. Thus the inner rank is at most $0.7$ times the former rank
+for large $t$. Only inner descents decrease the strength guarantee.
+Along a chain the successive inner ranks decrease geometrically,
+and $s$ is at least half the new inner rank. Summing the losses
+$2\tau/\lceil s^{1/4}\rceil$ backwards therefore gives at most
+$2^{5/4}\tau\sum_{i\ge0}0.7^{i/4}\le100\tau$, since the last
+inner rank is at least one and $0.7^{1/4}<0.95$.
+This proves $q_F\ge t-100\tau$ throughout and closes the induction.
+The number of quotients increases at each refinement and is bounded
+by $n-1$.
+
+\paragraph{Testing cuts of the original graph.}
+On a cut $\delta(S)$ call a member of $\cF$ mixed if it meets
+both shores and pure otherwise. In each quotient take the mixed
+children as omissions and group the pure children by shore.
+Write $m_F,j_F,s_F$ for the counts above, setting $s_F=j_F=0$
+if at most one pure shore occurs. We abbreviate them to $m,j,s$
+within a quotient. The mixed members form a rooted tree for a
+nontrivial cut. At a leaf at least $t/2$ records cross the cut
+by the strength bound, and distinct leaves are disjoint. Since
+the sum of the outdegrees at branching nodes is at most twice
+the number of leaves,
+\begin{equation}\label{eq:branch}
+     \sum_{F:m_F\ge2}m_F\le4A(S)/t,\qquad
+     \sum_F j_F\le A(S).
+\end{equation}
+
+Mark any records of the graphs $H_F$ at most twice each,
+giving them color $F$. Write $b_F(S)$ for the smaller of the
+two counts of marks of color $F$ lying wholly on the two shores,
+ignoring records split by the cut. The marks wholly on the shore
+with fewer pure sites have tails there or at mixed sites. Thus
+$b_F(S)\le2t(s+m)$. When $m=1$ and $s=0$, every link has a pure
+end and $b_F(S)=0$. On any queried cut either we find a refinement
+or we obtain, for an absolute $C_0$,
+\begin{equation}\label{eq:adaptive-ball-certificate}
+       \sum_F\sqrt{b_F(S)}\le C_0 A(S)/\kappa.
+\end{equation}
+Indeed, for $s\ge1$ failure of the refinement test gives
+$j+t(m-1)_+\ge\tfrac12\tau\sqrt{s}$, and
+$\kappa\sqrt t=O(\tau)$. This also covers the extra unit for
+$m=1$. For $m\ge2$ we have $\kappa\sqrt{tm}=O(tm)$, so
+\eqref{eq:branch} bounds all remaining terms. This proof applies
+to any choice of the marks.
+
+\subsection{Testing pairs of records}\label{sec:matching}
+
+In one quotient $H_F$ take $N\ge1$ demands between records, with
+each record occurring at most twice. In polynomial time we
+either obtain a refinement or certify, on \emph{every} cut of $G$,
+\begin{equation}
+ \frac{\kappa}{\lceil\sqrt N\rceil}
+ \#\{\text{demands between opposite whole records}\}
+ \le j+5tm\,\mathbf1_{\{m\ge2\}}.
+ \label{eq:adaptive-matching-certificate}
+\end{equation}
+Two records are \emph{opposite whole records} if the two original
+edges lie entirely on different shores. Use the assigned tails as
+terminals. We write $m$ for the number of mixed children as in
+the preceding cut test. In addition run a separate
+test for each single-site deletion on the remaining graph,
+switching any terminal at the deleted site to the other endpoint
+of its record. No site has more than $4t$ terminal incidences,
+even after switching.
+
+Here the deleted vertex had at most $t$ assigned copies, and
+each copy appears at most twice. If all terminal pairs coincide
+the corresponding test passes automatically.
+
+On the test graph minimize $J=\sum_e z_e+t\sum_i p_i$
+over nonnegative variables and a pseudometric $d'$ subject to
+\[
+ d'_{ij}\le z_e+(p_i+p_j)/2\quad(e=ij),\qquad
+ \sum_{ab\ {\rm demands}}d'_{ab}=1 .
+\]
+In deletion tests impose $p=0$. Infeasibility means every
+demand has coincident terminals. If $J\ge\kappa/\lceil\sqrt N\rceil$,
+use coordinates zero and one on pure sites and $1/2$ on omitted
+sites, unit $z$ on pure crossings and unit $p$ on omissions.
+Rescaling to the normalization pays for all separated pure
+terminals. If $m=1$ use the corresponding deletion test, with
+no further omissions. If $m\ge2$ the additional cost of
+demands meeting omissions is at most
+$\kappa\min(N,4tm)/\sqrt N\le2\kappa\sqrt{tm}\le4tm$.
+This proves \eqref{eq:adaptive-matching-certificate} if all
+tests pass.
+
+\paragraph{Extracting a split.}
+Otherwise by sorting the demand distances there are $k$
+demands of distance at least $8R$ with $kR\ge1/(8H_N)$,
+where $H_N$ is the $N$th harmonic number. Use a uniform radius
+in $[R,2R]$ and a uniform order of the distinct terminal sites.
+Site $i$ takes the first center $v$ with $d'_{vi}-p_i/2$
+at most the radius. Assign it to that center if $d'_{vi}+p_i/2$
+is also at most the radius, omitting it otherwise. Put all
+untouched sites in one additional cluster.
+
+The expected number of links between pure clusters plus $t$
+times the number $m'$ of new omissions is at most $H_{2N}J/R$.
+An omission interval has length at most $p_i$. For a link
+the interval on which a center covers one end fully and misses
+the other has length at most $z_e$ by the link constraint.
+Rank the centers by the first lower endpoint touching the site
+or either link end. A center of rank $a$ wins with probability
+at most $1/a$ on the indicated interval. In this upper bound
+count a link even if the missed endpoint is later omitted.
+Enumerate the radius intervals determined by the endpoints,
+then use conditional expectation for the order. For each term
+the first eligible center is either fixed or uniform among
+the remaining eligible centers. This gives a deterministic
+choice with cost $O(\log^2(2N))\kappa k/\sqrt N$.
+
+All long demands with pure terminals join different clusters,
+since each terminal touches at least its own center and a
+cluster with a center has diameter at most $4R$. If at least
+$k/2$ long demands touch omissions, $k\le\min(N,8tm')$.
+For $x\ge1$ we have
+\[
+ \sup_{N\ge1}\frac{\min(N,x)\log^2(2N)}{\sqrt N}
+ \le C_1\sqrt x\log^2(2x)
+\]
+by grouping $N>x$ dyadically. Hence the cost is $o(tm')$
+uniformly for $m'>0$, a contradiction. Otherwise bipartition
+the clusters by conditional expectation to separate at least
+$k/4$ long demands. For the smaller pure size $s$ we have
+$k\le\min(N,16ts)$. Thus
+\[
+ j+tm'\le O(\kappa\sqrt{ts}\log^2(2ts))
+       =o\big(\tau s/\lceil s^{1/4}\rceil\big)
+\]
+uniformly in $s$, since the ratio is at most a constant times
+$t^{-1/24}s^{-1/4}\log^2(2ts)$, which tends to zero uniformly
+for $s\ge1$. In a deletion test
+$m'=0$ and restore the deleted site as the sole omission.
+In a regular test $m=m'$. In either case we have
+\eqref{eq:adaptive-face-split}.
+
+\subsection{A packing estimate for marked edges}\label{sec:geometry}
+
+Fix a metric $d$ on the original vertices. Write $d_e=d(u,v)$
+for $e=uv$, and $D=\sum_{e\in A}d_e$. Test
+\eqref{eq:adaptive-face-split} on every cut given by a closed ball
+centered at a vertex. It suffices to sort distances, keeping ties
+together. In the absence of a refinement,
+\eqref{eq:adaptive-ball-certificate} holds on all these cuts.
+
+Orient each marked record $i$ for the purposes of this estimate,
+calling its first endpoint $x_i$ its center. This choice is
+independent of the assigned tail in the quotient. Write $e_i$ for
+the record. Give it a radius $r_i$ which is a power of two and
+assume $d_{e_i}\le4r_i$. Assume also that centers at the same
+radius $r$ are at distance greater than $900r$ from one another
+across all colors. Put $W=\sum_F\max_{i:\,\text{color }F}r_i$,
+using zero for empty maxima.
+
+For a triple of vertex pairs $ab,e,e'$ we use the expression
+$P_{ab}-P_e-P_{e'}$. Its value on a metric denotes
+$d(a,b)-d_e-d_{e'}$. Write $Z[d]$ for the linear combination
+of these values in a specified sum $Z$ of such expressions.
+
+\begin{lemma}\label{lem:marked}
+For all sufficiently large $t$ and rational $d$, we can in
+deterministic polynomial time either exhibit a test satisfying
+\eqref{eq:adaptive-face-split} and carry out the corresponding
+refinement, increasing the number of quotients by one, or
+construct a sum $Z$ of the above type with
+nonnegative coefficients, satisfying
+\[
+ Z(S)\le21A(S)\quad(S\subseteq V),\qquad Z[d]\ge0,\qquad
+ \sum_i r_i=O\left(W+\frac{D+Z[d]}{\kappa}\right).
+\]
+\end{lemma}
+\begin{proof}
+We first bound the cost of separating groups of marks, then use
+integrals of ball cuts to control the radii inside the groups.
+
+\paragraph{Distances to a majority.}
+In each color with $N$ marks take the $\lfloor N/2\rfloor$
+largest radii as the top marks and reserve the rest as bottom
+marks. The sum of all radii is at most twice the top sum plus
+$W$. At a top center $x_i$, let $\rho_i$ be the least radius
+containing a strict majority of the bottom centers of its color.
+Round $\rho_i$ up to a power of two $R_i$, keeping zero at zero.
+Two top centers of the same color with $R_i\le R$ are within
+$2R$ of each other by a common bottom center. Discard top marks
+with $R_i\le128r_i$. At most one such center per color and radius
+exists by separation, so their radii sum to at most $2W$.
+
+Group the remaining top marks by color and common value $R_G=R_i$.
+Let $n_G$ be the size of group $G$. In each color $F$ with a
+group select one maximizing $\sqrt{n_G}R_G$, and denote this
+maximum by $B_F$ (zero if absent). Write $k=n_G$ for the chosen
+group size. Inject its members into distinct bottom marks of
+the same color. For a uniform injection the expected gain
+\[
+           d(x_i,x_j)-d_{e_i}-d_{e_j}
+\]
+for each injected pair $(i,j)$ is at least $3R_G/16$.
+Indeed at least half the bottom centers have distance at least
+$\rho_i>R_G/2$, and both record lengths are at most
+$4r_i<R_G/32$. Try all cyclic shifts of the bottom list against
+the ordered group and choose the largest total gain. Each member
+sees every bottom mark once, so this attains at least the stated
+average.
+
+\paragraph{Using the pair test.}
+Test the resulting $k$ demands in this quotient by
+Section~\ref{sec:matching}. The two lists are disjoint as lists
+of marks, and each record is marked at most twice. In the
+absence of a refinement include in $Z$, for each demand,
+\[
+        \frac{\kappa}{\lceil\sqrt k\rceil}
+          (P_{x_i x_j}-P_{e_i}-P_{e_j}).
+\]
+The parenthesis has positive cut value only for two records
+wholly on opposite shores, in which case its value is one.
+Summing \eqref{eq:adaptive-matching-certificate} over colors and
+using \eqref{eq:branch} gives $Z(S)\le21A(S)$. The gain bound
+and $k/\lceil\sqrt k\rceil\ge\sqrt k/2$ imply
+\[
+        \sum_F B_F\le\frac{32}{3\kappa}Z[d].
+\]
+For each fixed $p\ge0$ it follows that
+\begin{equation}\label{eq:groups}
+   \sum_G R_G(1+\log n_G)^p=O_p(Z[d]/\kappa).
+\end{equation}
+Indeed, within each color the distinct $R_G$ are dyadic,
+$R_G\le B_F$ and $\log n_G\le2\log(B_F/R_G)$. Sum the resulting
+geometrically decreasing series.
+
+Drop $r_i<R_G/n_G$ at cost
+at most $R_G$ per group. Keep the original $n_G$ in these
+estimates. Now $l_i=\log_2(R_i/r_i)\le\log_2 n_G$.
+
+\paragraph{Ball counts.}
+Realize $d$ by the complete graph with edge lengths given by $d$,
+adding a distinct interval of length $d_e$ for every copy $e\in A$.
+Use shortest-path distances on this metric graph, which agree with
+$d$ on $V$. At a remaining
+center $x_i$ write $r=r_i$. For $7r\le a\le8r$ let $m_i(a)$
+count remaining top marks wholly in the closed ball of radius $a$
+with $r_j\le r$ and $R_j\ge64r$. This includes $i$. In each
+represented color choose one counted center. At least half its
+bottom centers are at distance greater than $32r$ from it,
+with record lengths at most $4r$. These bottom records lie wholly
+outside the ball since the chosen center is within $8r$ of $x_i$.
+There are at least as many bottom marks as top marks in this color.
+Hence its whole-record minority is at least half the counted number
+of this color. By \eqref{eq:adaptive-ball-certificate}, the cut of
+the ball in $A$ has size at least $\kappa\sqrt{m_i(a)}/(\sqrt2 C_0)$.
+
+\paragraph{Choosing intervals.}
+Start $u_i=7r$ and set
+\[
+ h=\min(l_i,\lfloor\log_2 m_i(u_i)\rfloor),\qquad
+ w_h=1/(100(1+h)^2).
+\]
+If $h<l_i$ and $m_i(u_i+w_h r)\ge2^{h+1}$, advance $u_i$
+by $w_h r$ and repeat. Each advance increases $h$ and the
+widths sum to less than $r$. Use the closed ball of radius
+$a_i=u_i+w_h r/2$ with buffer $\beta r$, $\beta=w_h/4$.
+Split by final $h$, by whether $h=l_i$, and by $\log_2 r_i$
+modulo $2h+40$. Distinct radii in one class differ by a factor
+at least $K=2^{2h+40}>10^6/\beta$.
+
+Within a class consider marks in decreasing radius, rejecting
+$j$ if an earlier chosen $i$ satisfies
+\[
+ d(x_i,x_j)\le a_i+\beta r_i,\qquad R_j\ge64r_i.
+\]
+Equal radii do not interfere. When $h<l_i$, all such rejected
+marks are counted at $u_i+w_h r_i$ since $4r_j\le4r_i/K$.
+There are fewer than $2^{h+1}$, of total radius at most $r_i$.
+When $h=l_i$ the same holds for $j$, so $R_j=2^h r_j<64r_i$
+for smaller radii and no rejection occurs.
+
+\paragraph{Intersections.}
+For a chosen $i$ let $E_i$ be the set of distances from $x_i$
+of points in its ball also belonging to a smaller chosen ball
+of the class. We claim that
+\[
+ \sum_{i\ {\rm chosen}} |E_i|
+ \le8\sum_{G\ {\rm represented}} R_G
+\]
+within this class, using length on the real line. Assign each group $G$ to a smallest-radius
+chosen $i$ with $R_G<64r_i$ and some chosen member center
+of $G$ in the buffered ball of $i$, if one exists. All choices
+here are within the class. The target is unique at that radius
+since two eligible targets would have centers at distance at
+most $18r_i+2R_G<146r_i$.
+
+Fix a point $p$ of intersection at $i$ with a smaller chosen
+ball $j$. Maintain $r_j<r_i$ and $d(p,x_j)\le140r_j$.
+Thus $x_j$ lies in the buffered ball of $i$ and selection gives
+$R_{G_j}<64r_i$. The group $G_j$ is eligible for $i$.
+If assigned to $i$, then $p$ is within $140r_j+2R_{G_j}
+<4R_{G_j}$ of a fixed group center. Otherwise its assigned
+target $k$ satisfies $r_j<r_k<r_i$ by uniqueness and
+$128r_j<R_{G_j}<64r_k$. Also
+\[
+ d(p,x_k)\le140r_j+2R_{G_j}+9r_k
+ \le(140/K+128+9)r_k<140r_k.
+\]
+Replace $j$ by $k$. The strictly increasing chain terminates.
+Consequently $E_i$ is covered by intervals of length $8R_G$
+for the groups assigned to $i$, proving the claim.
+
+\paragraph{Summation.}
+Integrate the ball cuts from $u_i$ to $a_i$ outside $E_i$.
+The used portions of the intervals for the copies in $A$ are disjoint
+among chosen balls of the class by exclusion of smaller balls
+and separation at equal radii. On each interval the distance
+function is $1$-Lipschitz and covers all values between the
+endpoint distances. Thus
+\[
+ \sum_{i\ {\rm chosen}}2^{h/2}(w_h r_i/2-|E_i|)_+
+ \le\sqrt2 C_0 D/\kappa.
+\]
+Including rejections, the class costs at most
+$O((1+h)^2)(2^{-h/2}D/\kappa+\sum_{G\ {\rm represented}}R_G)$.
+There are $O(1+h)$ classes at $h$ and a group occurs only for
+$h\le\log_2 n_G$. The length terms are summable and the other
+terms cost $O(\sum_G R_G(1+\log n_G)^4)$. By \eqref{eq:groups} with $p=4$ this proves the claimed estimate,
+including the discarded marks. Only the grouping, the injections
+and the tests are needed to construct $Z$. The metric graph and
+the integration over radii enter solely in the proof.
+\end{proof}
+
+\subsection{Constructing the auxiliary quadratic form}\label{sec:matrix}
+
+\begin{proof}[Proof of Lemma~\ref{lem:form}]
+We construct $L$ by averaging symmetric matrices that satisfy
+the cut bound. To ensure that the average dominates the required
+edge matrices, we test each candidate against a block diagonal
+positive semidefinite matrix of trace one. There is a block for
+positivity of $L$ and one for each record still under consideration.
+We allow a separate budget of exceptions in each quotient.
+A refinement at any point restarts this construction with the new
+quotients, keeping the original $A$ and $t$ of this step.
+
+\paragraph{Matrix responses.}
+Given positive semidefinite blocks $X_0$ and $X_e$ for
+$e\in\bigcup_F H_F$ of total trace one, set
+\[
+ Y=X_0+\sum_e X_e,\quad d_0(x,y)=\langle Y,P_{xy}\rangle,
+ \quad D_0=\langle Y,P_A\rangle,\quad
+ w_e=\gamma\langle X_e,P_e\rangle .
+\]
+Here $\langle\cdot,\cdot\rangle$ is the trace inner product.
+Writing each potential as a sum of differences on its path to
+$v_0$ in one tree and applying Cauchy--Schwarz yields
+$P_A\succeq I/n^2$, hence $D_0\ge1/n^2$.
+Write $P=\sum w_e\le2\gamma |A|$ and
+$H_*=\sum_F\max_{e\in H_F}w_e$. Put a deficit $p_e=B$ at
+one maximum in each quotient and zero elsewhere. We seek a
+symmetric matrix $L$ of cut cost at most $22A$ such that the
+block diagonal response
+\[
+ M=\operatorname{diag}\big(L,(L-\gamma(1-p_e)P_e)_e\big)
+\]
+has inner product at least $\mu=1/(10n^2)$ with the given
+blocks, equivalently
+$\langle Y,L\rangle-P+BH_*\ge\mu$. An individual response
+may be indefinite.
+
+Set $\epsilon=1/(100n^2|A|)$. If
+$d_0(x,y)-d_0(x,z)-d_0(z,y)>\epsilon$, take
+\[
+ L=(2\gamma |A|+1)(P_{xy}-P_{xz}-P_{zy})/\epsilon .
+\]
+This has nonpositive cut values and achieves the required
+payoff. Otherwise adding $\epsilon$ to $d_0$ off the diagonal
+gives a metric $d$ with $D=\sum_{e\in A}d_e\le1.01D_0$.
+Test \eqref{eq:adaptive-face-split} on the cuts of $G$ induced by
+all balls centered at vertices, by sorting distances including
+ties. Unless a split occurs, \eqref{eq:adaptive-ball-certificate}
+holds on every ball cut used below.
+
+\paragraph{Reducing prices to separated centers.}
+For $w_e>0$ use the function of vertex values
+$f_e=X_e b_e/\sqrt{\langle X_e,P_e\rangle}$, zero at $v_0$.
+Then $\sum f_e f_e^\top\preceq Y$ by Cauchy--Schwarz. Thus the
+vector of values satisfies $\|f(x)-f(y)\|^2\le d(x,y)$ and
+the drop on record $e$ in its own coordinate has square
+$w_e/\gamma$. These functions are only used in the proof.
+The records of $d_e\ge2w_e$ cost at most $D/2$ in price.
+
+For the remaining records at dyadic $r\le w_e<2r$ put
+$u=\gamma$ and $a=1/(64u)$. Take a maximal set of their
+endpoints separated by more than $ar$.
+Each endpoint vector is within $\sqrt{ar}$ of a center
+vector. The two corresponding centers for a record have
+vector distance at most $(9/4)\sqrt r$ since $d_e<4r$.
+In coordinate $e$ their difference in absolute value is at least
+$\sqrt{r/u}-2\sqrt{ar}=(3/4)\sqrt{r/u}$.
+The coordinate unit vector therefore has projection of norm
+at least $1/(3\sqrt u)$ on the span of the center vectors.
+Summing the squared projections bounds the number of records
+by $10u$ times the number of centers.
+
+At a fixed radius repeatedly remove clusters of at least
+$10^7/a$ centers in a vertex-centered ball of radius $1000r$.
+The radius sum of removed centers over all scales is
+$O(a^{-1}\log(2/a))D/t$. To prove this, take a shortest tree
+among the $t$ given trees and double its edges, obtaining
+a tour of length at most $2D/t$. View the tour as a continuous
+walk in the metric graph of Section~\ref{sec:geometry}, including
+the interiors of the edge intervals. Use $O(\log(2/a))$ residue
+classes of scales so that smaller radii in a class have ratio
+at most $a/10^7$. Work from small to large in one class.
+For each cluster take the union of the closed $ar/10$ balls
+of its centers, then include every maximal set built at a smaller radius
+that meets this union. The resulting set has diameter at
+most $2002r$ by induction. Each included child can meet only
+one of the small balls at this scale by separation and its
+diameter bound. In fact every smaller child has diameter at most
+$2002ar/10^7$, and the small balls about different centers
+have separation at least $4ar/5$. Thus sets at the new scale
+are disjoint and the entire family is laminar.
+
+Each center is an endpoint of a record with $w_e\ge r$ and
+$d_e\ge w_e/\gamma$ by its own coordinate, so the tour reaches distance $ar/10$ from the
+center. Follow it from the center until first reaching this
+distance. For a cluster of $k$ centers the resulting paths
+in the disjoint small balls project by distance from their
+centers onto intervals of total length $kar/10$. A child
+contributes at most its diameter, since it meets just one
+of these balls. The rest is covered by tour length in the
+set outside its children. Hence the sum of child diameters
+and this remaining length pays both the set diameter and
+$kar/20$. Telescoping proves the claimed estimate.
+
+Partition the remaining centers greedily into $O(u)$ classes
+so that centers at the same radius in any class are separated
+by more than $900r$. Indeed the remaining number in each
+$1000r$ ball is less than $10^7/a$. Represent each center by
+such an incident record at this scale with that endpoint first, using
+its quotient as color. Each record occurs at most twice, and
+has length at most $4r$.
+
+Apply Lemma~\ref{lem:marked} to each of these classes. If it
+returns a refinement, restart as above. Otherwise in each class
+$W\le H_*$ because the radius of a mark is at most the price
+of its record. Also $\ip{Y}{Z}\ge Z[d]$, since replacing $d$
+by $d_0$ subtracts $\epsilon$ on both negative record terms
+and at most $\epsilon$ on the positive term. Let $Z_*$ maximize
+$\ip{Y}{Z}$ among the returned sums and zero. Multiplying the
+radius estimates for the removed and remaining centers by
+$20u$ accounts for all remaining prices, by the bound on the
+number of records per scale. Thus
+\begin{align*}
+ P\ \le\ &D/2
+  +O\left(\gamma^2\left(\frac{\log(2\gamma)}{t}
+                              +\frac1\kappa\right)\right)D\\
+ &+O(\gamma^2/\kappa)\ip{Y}{Z_*}+O(\gamma^2)H_* .
+\end{align*}
+As $\gamma^2/\kappa=o(1)$ and $\gamma^2=o(B)$, we can take
+$L=P_A+Z_*$. Indeed, for all sufficiently large $t$ the terms
+in $D$ sum to at most $3D_0/4$, the coefficient of
+$\ip{Y}{Z_*}$ is at most one and that of $H_*$ at most $B$.
+This gives payoff at least $D_0/4\ge\mu$, while Lemma~\ref{lem:marked}
+gives $L(S)\le22A(S)$.
+
+\paragraph{Averaging the responses.}
+Let $d_*$ be the sum of the block dimensions and put
+$R=(100(1+n+|A|))^{12}$. The displayed formulas bound the operator
+norm of every response $M$ by $R$. Indeed $\|P_{xy}\|\le2$,
+each sum has at most $2|A|$ terms of coefficients at most
+$\kappa$, and the separate triangle response has norm at most
+$6(2\gamma|A|+1)/\epsilon$. Set
+\[
+  \rho=\mu/R,\qquad \eta=\rho/4,\qquad
+  T=\lceil16d_*/\rho^2\rceil,\qquad G_j=M_j/R .
+\]
+In round $j$ use $H_j=-\eta\sum_{i<j}G_i$. The ideal test matrix
+is $Q_j=\exp(H_j)/\tr\exp(H_j)$. For a rational implementation
+use instead the trace normalization of
+\[
+  \sum_{\ell=0}^a\frac{(H_j+\eta T I)^\ell}{\ell!},
+  \qquad a+1\ge\max\{12\eta T,\lceil\log_2(32/\rho)\rceil\},
+\]
+choosing the least sufficient nonnegative integer $a$. The
+argument has spectrum in $[0,2\eta T]$. Taylor's remainder gives
+relative error at most $(2\mathrm e\eta T/(a+1))^{a+1}\le\rho/32$
+on each eigenvalue. Normalization removes the scalar exponential
+shift, and the resulting rational positive semidefinite block
+matrix is within $\rho/16$ of $Q_j$ in trace norm. Thus the
+response to it satisfies $\ip{Q_j}{G_j}\ge15\rho/16$.
+
+For $g(s)=\log\tr\exp(H_j-sG_j)$ one has
+$g'(0)=-\ip{Q_j}{G_j}$ and $g''(s)\le1$. To see the latter,
+write $K=H_j-sG_j$. The second derivative of the trace before
+taking the logarithm is
+\[
+   \int_0^1\tr\big(e^{(1-v)K}G_j e^{vK}G_j\big)\,dv ,
+\]
+by differentiating the power series and using cyclicity of trace.
+In an eigenbasis of $K$, convexity gives
+$e^{(1-v)\lambda_i+v\lambda_k}\le
+ (1-v)e^{\lambda_i}+v e^{\lambda_k}$.
+Summing against $|(G_j)_{ik}|^2$ bounds the integral by
+$\tr(e^K G_j^2)\le\tr e^K$. This proves the derivative bound.
+Telescoping $g(\eta)-g(0)$ over rounds gives
+\[
+ -\eta\lambda_{\min}\Big(\sum_{j=1}^T G_j\Big)
+ \le \log\tr\exp(H_{T+1})
+ \le \log d_* -15\eta\rho T/16+\eta^2 T/2 .
+\]
+Consequently the average response has least eigenvalue at least
+$\mu(15/16-1/8-1/4)>\mu/2$.
+
+Let $\bar L$ and $\bar p_e$ be the averages of the forms and the
+deficits. The blocks show that $\bar L\succeq0$ and
+$\bar L\succeq\gamma(1-\bar p_e)P_e$ for every record.
+In each quotient the deficits sum to $B$, so fewer than $2B$
+records have $\bar p_e>1/2$. Delete these records, leaving $A_0$.
+Each nontrivial partition loses at most $2B$ crossing records.
+Hence we can pack $b=\min_F\lfloor q_F\rfloor-2B$ trees in each
+quotient of $A_0$. We have $b\le t$ and
+$b\ge t-100\tau-1-2B\ge t-205t^{7/8}$. Retain their union $A_1$
+and combine the trees by index. Each split preserves compatibility
+with the preceding quotients, so every choice of local trees on
+$A_1$ still gives a tree in the face of $y$. The average form
+satisfies $\bar L(S)\le22A(S)$ on every original cut and
+$\bar L\succeq(\gamma/2)P_e$ on $A_0$, hence also on $A_1$.
+
+\paragraph{Implementation and stopping.}
+Every refinement increases the number of quotients. Within a
+fixed decomposition there are polynomially many rounds, tests
+and rational linear programs. All rates $q_F$ have polynomial
+bit length by the explicit decrements. The entries of every
+response are drawn from sums of polynomially many terms determined
+by indices, integer parameters and sizes of matchings. Their bit
+length is polynomial independently of the bit lengths of the test
+matrices. A common denominator for the polynomially many responses
+still has polynomial bit length. Matrix powers of polynomial degree
+over this denominator, factorials and trace normalization preserve
+polynomial bit length. The distances, prices and powers of two used
+for grouping are therefore computable with polynomially many bits.
+Compare $n_G R_G^2$ to select groups. The functions $f_e$ and the
+continuous metric graph are only used in the analysis.
+
+To dispense with knowledge of the cutoff on $t$, retain the
+starting trees of each step until the step succeeds. If a proposed
+refinement fails the stated rank or strength tests, a required
+refinement cannot be extracted from a failed test, the rational
+payoff is too small, or $b<t/2$, return any starting tree of
+this step. Likewise stop if the positive side of the signing
+does not furnish at least $t/4$ trees per quotient, or if
+$t\le1$. No such stop is possible for sufficiently large $t$,
+by the estimates above. For smaller $t$ a tree of the current
+packing costs at most $t$ times the current average on each cut,
+even if some additional steps are taken, since their trees use
+only copies from this packing. Thus the stopping rule changes
+only the absolute constant in Theorem~\ref{thm:face}.
+\end{proof}
+
+\section{Deterministic prize preservation for thin independent sets}\label{sec:prize}
+
+To prove Theorem~\ref{thm:prize} we repeatedly halve integer
+multiplicities. We round one or two odd entries per move,
+preserving fractional independence. At the end of each step we
+may delete some rounded-up copies to satisfy the cut bounds.
+We choose the rounding directions to limit the prize lost.
+
+We use a variant of pipage rounding~\cite{AS}. Following Harvey
+and Olver~\cite{HO} and the laminar case of Blauth and
+Zenklusen~\cite[Section~4.1]{BZ}, we guide the rounding by a
+pessimistic estimator. For each move, the average of the two
+child estimates must be at most the current estimate of prize loss.
+
+\subsection{Ordered pairs and the deterministic halving step}
+
+Each symbol $e\in E$ occurs twice in a list, at positions $a_e,b_e$.
+For a binary string $s$ on the positions let
+$D(s)=\{e:s_{a_e}\ne s_{b_e}\}$ and let $k(s)$ count changes
+between consecutive bits. We prove the prize guarantee of
+Theorem~\ref{thm:prize} with the ordered bound
+\begin{equation}\label{eq:ordered}
+       |I\cap D(s)|\le O(\eta^{-20})\big(x(D(s))+k(s)\big)
+                        \qquad\text{for all }s.
+\end{equation}
+For this bound the only hypothesis on $x$ is $x\in P(\cM)$.
+For the graph, we first construct a globally thin spanning tree.
+We may assume $|V|\ge2$, since otherwise there are no nontrivial
+cuts. Let $B$ be the absolute constant of
+OpenAI~\cite[Corollary~7.1]{OpenAI} and set $C_{\rm o}=48B$.
+Choose a rational vector $x'$ with $x\le x'\le 2x$,
+taking $x'=x$ for rational $x$. Then $x'(\delta(S))\ge1$ for all
+$\varnothing\ne S\subsetneq V$. Hence \cite[Corollary~7.1]{OpenAI}
+with zero costs computes, deterministically in polynomial time, a
+spanning tree $T$ with
+\[
+ |T\cap\delta(S)|\le 24B\,x'(\delta(S))\le C_{\rm o}x(\delta(S))
+ \qquad(\varnothing\ne S\subsetneq V).
+\]
+Order the edge endpoints by the first visit to their vertex in
+a depth-first traversal of $T$. Break ties arbitrarily. A cut gives a
+string with $D(s)=\delta(S)$ and $k(s)\le2C_{\rm o}x(\delta(S))$,
+since each tree edge is traversed twice and passing to a subsequence
+cannot increase the number of changes. Thus \eqref{eq:ordered}
+gives the theorem, absorbing $1+2C_{\rm o}$ into the
+absolute constant.
+
+\paragraph{Sign choices.}
+On a list with $m=|E|\ge1$ symbols with positive prizes let
+$0<\eps\le1/16$ and $\rho=1/2+\eps$. A move specifies either a
+free symbol or two distinct free symbols. For a single symbol
+we may choose either sign. For a pair the choices are $(+,-)$
+and $(-,+)$. The moves may depend on all previous choices.
+They continue until no symbol is free. Denote the positive
+symbols by $R$.
+
+\begin{lemma}[Deterministic halving]\label{lem:half}
+There is an absolute integer $\Lambda_0\ge1$ with the following
+property. For every positive integer $\Lambda$ put
+$C=\Lambda\eps^{-20}$. For real prizes and $\eps$ as above,
+we can choose the signs and a set $J\subseteq R$ satisfying
+\begin{align}
+ p(J)&\ge (1/2-\eps)p(E)\quad\text{if }\Lambda\ge\Lambda_0,\label{eq:halfprize}\\
+ |J\cap D(s)|&\le
+     \frac{\rho |D(s)|+C k(s)}{1-\eps}\quad\text{for every }s.
+                                                \label{eq:halfcut}
+\end{align}
+For rational data a deterministic algorithm gives these guarantees
+with the same $\Lambda_0$. With moves supplied one at a time, its
+total running time is polynomial in the input length,
+$\log(1+\Lambda)$ and $1/\eps$.
+\end{lemma}
+
+Section~\ref{sec:assembly} shows how to specify moves that
+preserve matroid feasibility under either choice of signs.
+To choose between them we bound the cost of the deletions
+needed to enforce the cut inequalities. For a complete assignment
+we obtain this bound from a semidefinite program. For a partial
+assignment we construct a convex relaxation whose value dominates
+the average of the two values after the next move. We first
+prove this averaging property, then bound the initial value in
+Section~\ref{sec:free} and give the algorithm for choosing signs
+in Section~\ref{sec:choices}.
+
+\subsubsection{The deletion problem at a complete assignment}\label{sec:deletion}
+
+Normalize the prizes of this step to $p(E)=1$.
+Use $m$ for the number of symbols and $n=2m$ for the number of
+positions in this step.
+Ground the last position, writing $u_i$ for the coordinate
+vectors in dimension $n-1$ and $u_n=0$. Define
+\[
+ P_{ij}=(u_i-u_j)(u_i-u_j)^\top,\quad
+ P_e=P_{a_e b_e},\quad
+ T_{ijk}=P_{ij}+P_{jk}-P_{ik}.
+\]
+Use all ordered triples of distinct positions. Write
+$L=\sum_{i<n}P_{i,i+1}$.
+For the set $R$ of positive signs solve
+\begin{equation}\label{eq:sdp}
+\begin{aligned}
+ \min\quad &\sum_{e\in R}p_e y_e\\
+ \text{s.t.}\quad&
+ B=\rho\sum_{e\in E}P_e+C L-\sum_{e\in R}(1-y_e)P_e
+                 -\sum_{ijk}\alpha_{ijk}T_{ijk}\succeq0,\\
+ &0\le y_e\le1\ (e\in R),\qquad \alpha_{ijk}\ge0 .
+\end{aligned}
+\end{equation}
+Every feasible point satisfies
+\[
+ \sum_{e\in R\cap D(s)}(1-y_e)\le\rho |D(s)|+C k(s).
+\]
+Indeed, evaluate on the bits after subtracting the grounded bit.
+A squared difference of bits equals their disagreement indicator, and each triangle
+term is nonnegative.
+
+\paragraph{Dual.}
+For $X\succeq0$ write $M_{ij}=\ip{P_{ij}}{X}$ using the trace
+inner product and $M_e=M_{a_e b_e}$. These are squared Euclidean
+distances, allowing coincidences. Impose all triangle inequalities
+$M_{ik}\le M_{ij}+M_{jk}$. Write
+$\ell(M)=\sum_{i<n}M_{i,i+1}$. The optimum in \eqref{eq:sdp} is
+\begin{equation}\label{eq:dual}
+ \max_M\left\{\sum_{e\in R}\min(p_e,M_e)
+              -\rho\sum_{e\in E}M_e-C\ell(M)\right\}.
+\end{equation}
+Indeed, subtract $\ip{B}{X}$ from the objective. Minimizing
+over the nonnegative $\alpha$ enforces the triangles, and each
+box for $y_e$ gives the stated minimum. Strict feasibility,
+verified next, gives equality and dual attainment by Slater's
+condition.
+
+\paragraph{Bit complexity.}
+Use a block diagonal matrix with blocks $B$, the scalars $y_e$,
+$1-y_e$, and $\alpha_{ijk}$, with affine equalities specifying
+all relations and zero off-block entries. These equalities have
+rational coefficients for rational data. At $y_e=3/4$
+and $\alpha_{ijk}=1/(100n^6)$ this matrix is positive definite.
+Indeed $L\succeq I/n^2$ by writing the coordinates as sums of
+path differences from the ground and using Cauchy--Schwarz.
+The net coefficients of the symbol matrices are nonnegative,
+and the norm of the subtracted triangle sum is at most
+$6n^3/(100n^6)$. In particular the relative Frobenius ball of
+radius $1/(200n^6)$ about this point in the affine space is feasible.
+
+Pair $B$ with $I+\mathbf1\mathbf1^\top$. All distinct distances
+and all triangle slacks for this test matrix are two. Thus
+$\sum\alpha_{ijk}\le \rho m+C(n-1)$ and
+$\tr B\le2(\rho m+C(n-1))$ throughout the feasible set.
+A ball about the indicated center of radius $20(C+1)n^3$
+therefore contains the set. For rational data the polynomial-time SDP theorem
+of Gr\"otschel, Lov\'asz and Schrijver~\cite{GLS81}, in the form
+stated by de Klerk and Vallentin~\cite[Theorem~1.1]{dKV}, gives a rational \emph{feasible} point
+within any positive rational additive tolerance in time polynomial
+also in the bit length of the tolerance. Every optimal $M$ in
+\eqref{eq:dual} has $\ell(M)\le1/C$ since zero is dual feasible,
+the positive term is at most one and the other charges are
+nonnegative. In particular all its entries are at most one by
+the path triangle inequality.
+
+\subsubsection{A convex bound for partial assignments}\label{sec:summary}
+
+Let $\sigma$ be the current partial assignment and let $U$ be
+its set of free symbols. Define $V(\sigma)$ as the maximum of
+\begin{equation}\label{eq:V}
+        \sum_e s_e-\rho\sum_e N_e-C\ell(N)
+\end{equation}
+over the following convex constraints. The variables $s_e$ in
+this objective represent contributions of successful symbols,
+independently of the binary strings in the cut bound. A semimetric
+here is symmetric and nonnegative, with zero diagonal and the
+triangle inequalities. Write $N_e=N_{a_e b_e}$, and similarly
+for other matrices. Require $N$ to be a semimetric with entries
+at most two and
+\[
+                       0\le s_e\le\min(p_e,N_e).
+\]
+The rest of the constraints have two purposes. The first group
+will exclude short detours in an auxiliary graph. The second
+will bound the number of its edges between small clusters.
+
+\paragraph{Tangent inequalities.}
+Set $A=4/\eps^2$, $\kappa=\eps^2/A$ and $\delta=\kappa/1000$.
+For each $e$ make a geometric grid starting at $p_e/A$ and
+multiplying by $1+\delta$ until first reaching or exceeding
+$2p_e$. For each index $a=(e,q_a)$ of this grid introduce
+scalars $u_a,c_a$, a matrix $D^a$ and scalars $r_{af}$ for all
+symbols $f$. Use the abbreviation $\Psi_a=q_a c_a+D^a_e$.
+Impose
+\begin{align}
+ &D^a,\ N-D^a\text{ are semimetrics},\qquad
+   0\le u_a\le A,\quad 0\le c_a\le A,\quad
+   q_a c_a\le N_e/2,\quad \Psi_a\le N_e, \label{eq:semis}\\
+ &r_{af}=\sigma_f u_a\quad(f\notin U),\qquad
+   q_a r_{ae}\ge 2s_e-N_e,\qquad
+   u_a^2+\tfrac12\sum_{f\in U}r_{af}^2\le 2A c_a .
+                                                      \label{eq:bessel}
+\end{align}
+For all $a=(e,q_a)$, $b=(g,q_b)$ with $e\ne g$, and all $f$,
+require
+\begin{equation}\label{eq:tangent}
+          q_b c_a+D^a_g-\Psi_b
+                 \ge\frac{q_b}{2A}(r_{af}-r_{bf})^2 .
+\end{equation}
+
+\paragraph{Logarithmic determinants.}
+Use every dyadic bin $[l,2l)$ meeting
+$[\min_e p_e/(2A),2]$, where $l$ is a power of two.
+Set $t=\eps/(4Al)$ in this bin. Each bin has its own variables
+$K,z$, with $K$ a positive semidefinite matrix on the positions
+with diagonal one. Require
+\begin{align}
+ 1-K_{ij}&\le tN_{ij}\quad(i\ne j),&
+ z_e&=\sigma_e(1-K_e)\quad(e\notin U),\label{eq:kernel}\\
+ z_e&\ge t\big((2-\eps/2)s_e-N_e\big)\quad(tp_e\le\eps).
+                                                     \label{eq:score}
+\end{align}
+For every subset $F$ of symbols let $V_F$ consist of its $2|F|$
+endpoint positions, and let $K_F=K[V_F,V_F]$. Require
+\begin{equation}\label{eq:entropy}
+             \sum_{e\in F\cap U}z_e^2\le16\log\det(I+K_F)
+                            \qquad(F\subseteq E).
+\end{equation}
+All logarithms without a subscript are natural. The left side is
+convex and the right side concave. In particular no product of
+unknown signs and unknown matrix entries occurs in the program.
+
+\begin{lemma}\label{lem:midpoint}
+For a complete assignment $V(\sigma)$ bounds the optimum of
+\eqref{eq:sdp} from above. For any allowed move with two children
+$\sigma^+,\sigma^-$ one has
+\[
+        V(\sigma)\ge\tfrac12(V(\sigma^+)+V(\sigma^-)).
+\]
+\end{lemma}
+\begin{proof}
+At a complete assignment take an optimal dual $M$ in
+\eqref{eq:dual}, $N=M$ and
+$s_e=\ind_{\{e\in R\}}\min(p_e,M_e)$. Put
+\[
+ h(v)=\min(v,A),\qquad
+ \phi(v)=
+ \begin{cases}v-v^2/(2A)&0\le v\le A,\\ A/2&v\ge A.\end{cases}
+\]
+With $v=M_e/q_a$ take $u_a=h(v)$, $c_a=u_a^2/(2A)$,
+$D^a=\phi'(v)M$ and $r_{af}=\sigma_f u_a$.
+Then $\Psi_a=q_a\phi(v)$ and \eqref{eq:semis} holds. For a
+positive sign $q_a u_a\ge\min(p_e,M_e)$ since $Aq_a\ge p_e$.
+For a negative sign use $q_a u_a\le M_e$.
+This proves \eqref{eq:bessel}. For any $v,w\ge0$,
+\[
+ \frac{h(v)^2}{2A}+\phi'(v)w-\phi(w)
+                    \ge\frac{(h(v)-h(w))^2}{2A}.
+\]
+For $w\le A$ this is equality by expansion. Beyond $A$ the
+right side is constant and the left side is nondecreasing.
+Taking $w=M_g/q_b$ proves \eqref{eq:tangent}.
+
+At each bin take $K_{ij}=\exp(-tM_{ij})$. This is a correlation
+matrix. Indeed if $M_{ij}=\|v_i-v_j\|^2$, it is the expected
+Gram matrix of the planar unit vectors at angles
+$\sqrt{2t}\ip{\xi}{v_i}$ for a standard Gaussian vector $\xi$.
+This identity follows from the normal characteristic function
+and is used only to prove feasibility. Set $z_e=\sigma_e(1-K_e)$.
+Then \eqref{eq:kernel} holds. For $tp_e\le\eps$ on a success,
+\[
+  1-\exp(-tM_e)\ge t(1-\eps/2)\min(p_e,M_e)
+               \ge t\big((2-\eps/2)s_e-M_e\big).
+\]
+On a failure use $1-\exp(-tM_e)\le tM_e$.
+This proves \eqref{eq:score}, and \eqref{eq:entropy} has zero
+left side. Thus \eqref{eq:V} attains at least the dual optimum.
+
+Now average any two child solutions coordinatewise. Common
+convex constraints remain satisfied. The at most two newly free
+$r_{af}$ for a given $a$ are each, up to sign,
+$(u_a^+-u_a^-)/2$. The sum of half their squares is at most
+the gap between the mean of the child squares of $u_a$ and
+the square of the mean. This proves \eqref{eq:bessel}.
+
+For \eqref{eq:entropy} we use that the concavity gap of the
+logarithmic determinant controls the change in each matrix entry
+(see also Christiano~\cite[Lemmas~7 and~8]{Christiano}).
+Fix a bin and $F$ and put
+\[
+ H=I+(K_F^++K_F^-)/2,\qquad
+ \Delta=(K_F^+-K_F^-)/2,\qquad W=H^{-1/2}\Delta H^{-1/2}.
+\]
+The matrices $I\pm W$ are positive definite. Hence
+\begin{align*}
+ \log\det H-\tfrac12\log\det(H+\Delta)
+            -\tfrac12\log\det(H-\Delta)
+  &=-\tfrac12\log\det(I-W^2)\\
+  &\ge\tfrac12\|W\|_{\rm F}^2\ge\Delta_{ij}^2/8
+\end{align*}
+for each entry, since $H_{ii}=2$ gives
+$|\Delta_{ij}|\le2\|W\|_{\rm F}$. Each newly free $z_e$ in $F$
+is, up to sign, the corresponding entry of $\Delta$. The factor
+16 in \eqref{eq:entropy} thus covers both new squares. The old
+ones obey Jensen's inequality. This proves feasibility at the
+parent, and the objective is linear. The feasible sets are
+compact by the displayed bounds, so taking maxima proves the claim.
+\end{proof}
+
+\subsection{The value before any sign is fixed}\label{sec:free}
+
+\begin{lemma}\label{lem:root}
+For a sufficiently large absolute integer $\Lambda_0\ge1$ and
+every integer $\Lambda\ge\Lambda_0$ we have $V(\varnothing)\le\eps^2/4$,
+where $\varnothing$ denotes the empty assignment.
+\end{lemma}
+
+We prove this directly for arbitrary feasible variables. They
+need not be moments of any distribution. Write
+$g_e=s_e-\rho N_e$ and call $e$ useful when $g_e>0$ and
+$p_e\le A N_e$. The positive contributions of the other symbols
+sum to at most $1/A$ because $g_e\le N_e$. For useful $e$,
+$p_e/A\le N_e<2p_e$. Choose the least grid point $q_e\ge N_e$,
+so $q_e\le(1+\delta)N_e$. In this section use subscript $e$ in
+place of $(e,q_e)$ for the corresponding variables. By
+\eqref{eq:semis} and \eqref{eq:bessel}, with all signs free,
+\begin{equation}\label{eq:rootbias}
+  r_{ee}\ge\eps,\qquad
+  \sum_f r_{ef}^2\le4A c_e,\qquad
+  \kappa/4\le c_e\le1/2 .
+\end{equation}
+Put an arc $e\to f$ between distinct useful symbols when
+$r_{ef}\ge\eps/2$. Each outdegree is at most $8A/\eps^2$.
+Every induced undirected subgraph therefore has a vertex of
+degree at most $16A/\eps^2$. Greedy coloring in reverse order
+of removal and retaining a heaviest class $J_0$ gives
+\begin{equation}\label{eq:color}
+ \sum_{e\ {\rm useful}}N_e\le(1+16A/\eps^2)\sum_{e\in J_0}N_e .
+\end{equation}
+
+\subsubsection{Indispensable edges}
+Let $H$ be the consecutive path on the positions, with edge
+lengths given by $N$, together with a separate chord for every
+$e\in J_0$ of length $w_e=N_e-\Psi_e/2$. Since
+$N_e/2\le w_e\le N_e$, we have $N_{ij}\le2\operatorname{dist}_H(i,j)$.
+
+\begin{lemma}\label{lem:essential}
+Every walk in $H-e$ joining the endpoints of a chord $e$ has
+length at least $(1+\kappa/20)w_e$.
+\end{lemma}
+\begin{proof}
+For another chord $g$, use $f=g$ in \eqref{eq:tangent}.
+By the absence of an arc $e\to g$ and \eqref{eq:rootbias},
+\[
+ N_g c_e+D^e_g-\Psi_g
+ \ge q_g\kappa/8-(q_g-N_g)c_e
+ \ge \kappa N_g/10 .
+\]
+For a consecutive path edge $g$ use $N_gc_e+D^e_g\ge\kappa N_g/4$,
+with no $\Psi_g$ term. Consider an alternative walk $P$, counting
+each traversal separately, and
+write $S=\sum_{g\in P}N_g\ge N_e$. Summing the bounds gives
+\begin{align*}
+ \sum_{g\in P\cap J_0}\Psi_g-\Psi_e
+ &\le (S-q_e)c_e+\sum_{g\in P}D^e_g-D^e_e-\kappa S/10\\
+ &\le \tfrac32(S-N_e)-\kappa S/10 .
+\end{align*}
+The second inequality uses that $N-D^e$ is a semimetric,
+$q_e\ge N_e$ and $c_e\le1/2$. The excess length over $w_e$
+is at least $(S-N_e)/4+\kappa S/20$, as required.
+\end{proof}
+
+\subsubsection{How the determinant bounds local density}
+
+\begin{lemma}\label{lem:clusters}
+Put $\beta_0=\eps^3/(2048A)$. Let $F$ be a set of chords with
+lengths in a dyadic bin $[l,2l)$. Suppose there are $r\ge1$
+representatives in $H$ such that each endpoint of each chord in
+$F$ is within distance $\beta_0 l$ of some representative.
+Then $|F|\le245760\,\eps^{-8}\log(2/\eps)\,r$.
+\end{lemma}
+\begin{proof}
+The case $F=\varnothing$ is immediate. Otherwise put $m'=|F|$.
+The bin occurs in the program since $p_e/(2A)\le w_e\le2$
+for $e\in F$. For each such $e$ we have
+$l\le N_e<4l$ and $tp_e\le\eps$. Thus \eqref{eq:score} gives
+\[
+   z_e\ge t\big(2s_e-N_e-\eps s_e/2\big)
+       \ge \tfrac32\eps tN_e\ge\theta,\qquad
+   \theta=\eps t l=\eps^2/(4A).
+\]
+Take unit Gram vectors for the correlation matrix $K$. Assign each
+endpoint to a representative within distance $\beta_0 l$.
+By \eqref{eq:kernel} and $N_{ij}\le2\operatorname{dist}_H(i,j)$,
+each endpoint vector has squared distance at most $4t\beta_0 l$
+from its representative vector. Project the endpoint vectors
+onto the span of the representatives. Then $K_F=B+R$ where
+$B,R\succeq0$, $\operatorname{rank} B\le r$, $\tr B\le2m'$
+and $\tr R\le8m't\beta_0 l$. Concavity of the logarithmic
+determinant gives
+\[
+ \log\det(I+K_F)
+ \le \log\det(I+B)+\tr((I+B)^{-1}R)
+ \le r\log(1+2m'/r)+8m't\beta_0 l .
+\]
+Apply \eqref{eq:entropy} to $F$ itself. This is the reason
+for imposing the inequality on every subset. We obtain
+\[
+   m'\theta^2\le16r\log(1+2m'/r)+128m't\beta_0 l .
+\]
+Since $128t\beta_0 l\le\theta^2/2$, the ratio $x=m'/r$ satisfies
+$x\le b\log(1+2x)$ with $b=32/\theta^2$. The inequality
+$1+2x\le 2b(1+x/b)\le4b\exp(x/(2b))$ gives
+$x\le2b\log(4b)$. Since $b=8192\,\eps^{-8}$ and
+$\log(4b)\le15\log(2/\eps)$, this proves the bound.
+\end{proof}
+
+\subsubsection{Summing over scales}
+
+\begin{proof}[Proof of Lemma~\ref{lem:root}]
+We use the sparse spanner oracle of Le and Solomon
+\cite[Definition~1.9 and Theorem~1.10(2)]{LS}. If $J_0$ is empty
+there is nothing to bound. Otherwise contract the zero-length
+links of the path. No chord collapses, and no two chords become
+parallel, since an alternative path would lift at unchanged
+length and contradict Lemma~\ref{lem:essential} for the longer
+chord. Choose $\xi$ smaller than a quarter of the smallest
+remaining length. Subdivide each path link of length $w$ into
+$\lceil w/(2\xi)\rceil$ equal segments, all of length in
+$[\xi,2\xi]$. The resulting graph is simple and connected with
+a spanning path of weight $\ell(N)$. The subdivision is used
+only for existence. The algorithm never constructs it.
+
+Use the framework with accuracy $\zeta=c_0\beta_0$ and stretch
+parameter $1+\zeta$, where $c_0>0$ is a sufficiently small
+absolute constant. At scale $L$ the framework presents disjoint
+clusters of diameter at most $\beta\zeta L$ in a subgraph,
+hence also in the full graph, for the absolute constant values
+of $\beta$ used in the framework. Source edges have lengths in
+$[L,2L)$. Take $\beta\zeta\le\beta_0/2$ and $\beta\zeta<1/2$.
+
+Return all distinct source edges. If there are $r$ clusters,
+the number of source chords is $O(\eps^{-8}\log(2/\eps))r$ by
+Lemma~\ref{lem:clusters}, since at most two dyadic bins meet the
+scale, each with $l\ge L/2$. In each cluster meeting a source
+chord, choose one such endpoint as representative and lift the
+contracted positions to apply the lemma.
+Distances between old vertices are unchanged. If the scale
+contains a path segment then $L\le2\xi$, so each cluster has
+diameter less than $\xi$ and is a singleton. There are at most
+$r$ distinct source path segments. This is a polynomial-time
+oracle in the graph supplied to it, with stretch one and weight
+at most $\chi rL$, where $\chi=O(\eps^{-8}\log(2/\eps))$.
+
+The cited theorem gives a spanner of stretch $1+O(\zeta)$
+and weight at most
+\[
+  O\left((\chi/\zeta+\zeta^{-2})\log^{O(1)}(2/\zeta)\right)
+                  \ell(N)=O(\eps^{-14})\ell(N),
+\]
+since $\zeta=\Theta(\eps^5)$ and the minimum spanning tree
+weighs at most $\ell(N)$. Choose $c_0$ so the stretch is strictly
+less than $1+\kappa/20$. By Lemma~\ref{lem:essential} the
+spanner contains every chord. Now \eqref{eq:color} yields
+\[
+  \sum_{e\ {\rm useful}} g_e
+   \le (1+16A/\eps^2)\sum_{e\in J_0}2w_e
+   \le O(\eps^{-18})\ell(N).
+\]
+Thus \eqref{eq:V} is at most
+$1/A+(O(\eps^{-18})-\Lambda\eps^{-20})\ell(N)$.
+For all sufficiently large absolute $\Lambda$ this is at most
+$\eps^2/4$, proving Lemma~\ref{lem:root}.
+\end{proof}
+
+\subsection{Computing the bound and choosing signs}\label{sec:choices}
+
+\begin{lemma}\label{lem:opt}
+For rational prizes, rational $\eps$ and a positive integer $\Lambda$,
+one can compute a rational approximation to $V(\sigma)$ at any
+partial assignment with additive error at most $\nu>0$.
+The requested precision is given in unary as the least integer
+$k\ge0$ with $2^{-k}\le\nu$. The algorithm is deterministic and
+takes time polynomial in the bit length of the data, $1/\eps$
+and $k=O(\log(2+1/\nu))$.
+\end{lemma}
+
+\begin{proof}
+It suffices to use $2^{-\max\{1,k\}}$ as the tolerance throughout.
+Each symbol has $O(\delta^{-1}\log(2A))$ grid points, all of
+polynomial bit length by repeated rational multiplication.
+The number of dyadic bins is polynomial in the bit length of
+the smallest normalized prize and of $A$. Apart from
+\eqref{eq:entropy} there are polynomially many linear, convex
+quadratic and positive semidefinite constraints with rational
+coefficients. Substitute the fixed-sign equalities, diagonals
+and symmetries, omitting tautologies and testing triangles on
+distinct triples. The resulting dimension $d_*$ is polynomial.
+We have $N_{ij}\le2$, $D^a_{ij}\le N_{ij}$,
+$|r_{af}|\le2A$, $|K_{ij}|\le1$ and $|z_e|\le8$, the last
+bound by the singleton determinant inequality or the fixed-sign
+equality. Thus $10A(1+d_*)$ is a valid outer radius about zero.
+
+\paragraph{An interior point.}
+Set $N_{ij}=1$ off the diagonal, $s_e=p_e/8$ and
+$u_a=c_a=1/32$. Set free correlations $r_{af}=0$, and take
+$D^a$ equal to $N/2$ except that its entry at the pair of its
+own symbol, and the symmetric entry, are $3/8$. All semimetric
+tests are strict on distinct indices. Since $q_a\le4$, the
+own-symbol inequality in \eqref{eq:bessel} is strict even for
+a fixed negative sign. In \eqref{eq:tangent} the left side is
+$1/8$ and the right side zero. For each bin set
+\[
+      K=(1-\lambda)\ind\ind^\top+\lambda I,\qquad
+      \lambda=\min(1,t)/8,\qquad z_e=0\quad(e\in U).
+\]
+The fixed $z_e$ are $\pm\lambda$. All remaining nontrivial
+inequalities are strict. In particular \eqref{eq:entropy} has
+slack at least $16\log 2>1$ for nonempty $F$, since
+$\det(I+K_F)\ge1+\tr K_F$.
+
+These choices give a computable inner radius $r_*>0$ with
+polynomially many bits. Here are details. For each scalar
+polynomial inequality divide half its positive slack by one
+plus a bound for the gradient norm on the unit ball about the
+center. One may use the sum of the absolute linear coefficients
+plus twice the sum of the absolute quadratic coefficients times
+one plus the maximum absolute center coordinate. For each
+correlation matrix also restrict the radius to $\lambda/(4d_*+4)$
+to preserve positive definiteness by the Frobenius norm bound.
+On that ball the matrix gradient of $\log\det(I+K_F)$ has
+Frobenius norm at most $\sqrt{2m}$, since the inverse has norm
+at most one. The same bound on every subset and the quadratic
+gradient bound for the free $z$ terms show that a further radius
+restriction to $1/(1000(1+d_*+2m)^2)$ suffices. Take the
+minimum of these radii and one. The exact finite tests have
+rational slacks of polynomial bit length.
+
+\paragraph{Separating the determinant inequalities.}
+At a rational query point first test all explicit constraints.
+Use a rational separating direction for a violated constraint,
+obtained from its gradient or a rational vector of negative
+quadratic form by symmetric elimination. For each bin remaining
+to be tested consider the set function
+\[
+     f(F)=16\log\det(I+K_F)-\sum_{e\in F\cap U}z_e^2 .
+\]
+This is submodular. Indeed, principal log determinants of a
+positive definite matrix have decreasing marginal gains. Adding
+one index multiplies the determinant by its Schur complement,
+the minimum quadratic form on the old and new indices with the
+new coordinate fixed at one. This minimum decreases when the
+old set grows. Adding disjoint pairs of indices preserves this
+property, and the subtracted sum is modular.
+
+For rational $0<\omega<1$ let $h=\omega/(16(m+1)^2)$. Compute
+an integer $a(F)$ within one of $f(F)/h$ by approximating to
+$1/4$ and rounding to the nearest integer, breaking ties
+deterministically and setting $a(\varnothing)=0$. The determinant
+is an exact positive rational of polynomial bit length. To
+evaluate its logarithm, factor out a power of two and on
+$1\le y\le2$ use
+\[
+       \log y=2\sum_{j\ge0}\frac1{2j+1}
+                     \left(\frac{y-1}{y+1}\right)^{2j+1}.
+\]
+The ratio inside the power is at most $1/3$, including for
+$\log 2$, giving the required precision in polynomial bit time.
+Use the same evaluation rule at every call.
+
+The integer function
+\[
+                  a(F)+2|F|(m-|F|)
+\]
+is submodular. For incomparable $X,Y$ the added term gives
+slack $4|X\setminus Y||Y\setminus X|\ge4$, covering the four
+rounding errors. For comparable sets the inequality is an
+identity. Minimize this function exactly by \cite[Theorem~3.7]{IFF}.
+The values have polynomial bit length. Its minimizer $F_*$ has
+$f(F_*)\le\min_F f(F)+(2+m^2/2)h$. If $h a(F_*)<-2h$ we
+have a certified violation, and the gradient of $f(F_*)$ as a
+function of the program variables gives a central cut by
+concavity. The gradient is rational, using $(I+K_{F_*})^{-1}$.
+Otherwise $f(F)\ge-\omega$ for every $F$ in the bin. This
+argument uses no exact comparison of logarithms.
+
+\paragraph{Optimization precision.}
+For clarity, write the linear objective as $L$ and choose a
+polynomial-bit bound $M_*\ge1$ on $|L|$ throughout the outer
+box above. We may assume $0<\nu<1$. To test a threshold $b$,
+include $L\ge b$ and use the central-cut ellipsoid updates
+of \cite[Theorem~3.2.1 and Lemma~3.2.10]{GLS}.
+Use $\omega=\nu/(32M_*)$ in the preceding test.
+If all tests pass at a query, mixing that point with the
+interior point with weight $\omega/(1+\omega)$ on the latter
+makes every constraint feasible by concavity of each $f(F)$.
+Thus $V(\sigma)\ge b-\nu/16$. If instead the objective optimum
+were at least $b+\nu/8$, the threshold set would contain a
+ball of radius $\nu r_*/(16M_*)$, by mixing an optimizer with
+the whole interior ball at weight $\nu/(16M_*)$. Stop with
+the upper bound $V(\sigma)<b+\nu/8$ once the enclosing volume
+falls below the volume of this ball. All central cuts preserve
+the exact threshold set, and the logarithm of the ratio of
+outer to target volume is polynomial. The rational updates have
+polynomial bit complexity, as do the rational separating
+directions by the determinant bounds on minors. Bisection from
+$[-M_*,M_*]$ with these two possible answers shrinks the interval
+to length at most $\nu$ in polynomially many tests. This proves
+the claimed approximation.
+\end{proof}
+
+\begin{proof}[Proof of Lemma~\ref{lem:half}]
+For the normalized step let $R_{\rm fix}$ be the symbols
+already fixed positive. Consider
+\[
+    \Phi(\sigma)=p(R_{\rm fix})+\tfrac12 p(U)-V(\sigma)/\eps .
+\]
+The first two terms average exactly over either kind of move.
+By Lemma~\ref{lem:midpoint} the average of the two child values
+is at least the parent value. For each child estimate $V$ to
+accuracy $\nu=\eps^2/(16m)$ and take the larger estimated $\Phi$.
+Such estimates exist for real data by density of the rationals.
+For rational data compute them by Lemma~\ref{lem:opt}.
+This loses at most $2\nu/\eps$ per move. After at most
+$m$ moves,
+\[
+            p(R)-V(\sigma_{\rm final})/\eps
+             \ge\tfrac12-V(\varnothing)/\eps-\eps/8 .
+\]
+At the final assignment take a feasible solution of \eqref{eq:sdp}
+within $\eps^2/4$ of the infimum and keep $J=\{e\in R:y_e<\eps\}$.
+For rational data we compute this solution as in
+Section~\ref{sec:deletion}.
+The lost prize is at most
+$(V(\sigma_{\rm final})+\eps^2/4)/\eps$. Thus, when
+$\Lambda\ge\Lambda_0$, Lemma~\ref{lem:root} gives
+$p(J)\ge1/2-\eps/4-\eps/8-\eps/4\ge1/2-\eps$.
+Rescale to the original prizes. For every $\Lambda\ge1$ the
+feasibility of the deletion program gives \eqref{eq:halfcut}
+by the threshold defining $J$. The same cutoff works in both
+cases. For rational data the $O(m)$ calls have polynomial input
+length and need only $O(\log(2m/\eps))$ bits of precision.
+\end{proof}
+
+\subsection{Maintaining independence through all halvings}\label{sec:assembly}
+
+\begin{proof}[Proof of Theorem~\ref{thm:prize}]
+We prove \eqref{eq:ordered}. Write $P=p^\top x$ and $m_0=|E|$.
+If $P=0$ return the empty set. For the halving steps discard
+zero-mass and zero-prize symbols.
+On the remaining list, passing to a subsequence never increases
+the number of changes or the mass of the separated symbols.
+If any remaining prize is at least $P$, take that singleton.
+It is independent because its mass is positive, and its
+separation requires at least one change.
+
+Let $m$ be the remaining number of symbols. Set
+\[
+ h=\lceil\log_2(4m/\eta)\rceil,\qquad
+ \bar x_e=2^{-h}\lfloor 2^h x_e\rfloor,\qquad
+ n_e^{(h)}=2^h \bar x_e .
+\]
+Then $\bar x\in P(\cM)$ by downward closure and
+$p^\top \bar x\ge(1-\eta/4)P$ since the loss is at most
+$m2^{-h}P$. For $j=h,\ldots,1$ put
+\[
+       \eps_j=\frac{\eta}{16j^2},\qquad
+       C_j=\Lambda\eps_j^{-20}.
+\]
+We maintain $n^{(j)}\in2^jP(\cM)$ integral. Let $O_j$ be the
+symbols of odd multiplicity. If none are odd, halve exactly.
+Otherwise apply Lemma~\ref{lem:half} to the sublist of $O_j$,
+using the following moves.
+
+\paragraph{Finding legal moves.}
+Start with the current vector $v=n^{(j)}$ and $k=2^j$.
+A sign on an odd coordinate adds that sign to $v_e$,
+making it even. We keep $v\in kP(\cM)$ throughout.
+A set $S$ is tight if $v(S)=k r_{\cM}(S)$. The tight sets
+contain the empty set and are closed under intersection
+and union, by rank submodularity. Fix a maximal chain up to
+the largest tight set. No tight set separates two elements
+in one successive difference of the chain. Indeed, intersecting
+it with the larger chain set and adjoining the smaller would
+insert a strictly intermediate tight set. Each difference
+has even mass since $k$ is even. If it contains an odd entry
+then it contains at least two. A unit transfer between these two odd
+entries in either direction preserves every tight equality.
+All other rank inequalities have integral slack at least one,
+and neither decreasing coordinate can become negative. An
+odd coordinate outside the largest tight set can instead be
+changed by one in either direction by itself. This proves that
+an allowed move exists until all coordinates are even.
+
+We do not need to construct the chain. Test singletons and
+pairs for feasibility in both directions, using submodular
+minimization of $k r_{\cM}(S)-v'(S)$ for each proposed vector
+$v'$ and checking nonnegativity. Ranks are found by greedy
+independence queries. The integer submodular minimization
+theorem \cite[Theorem~3.7]{IFF} applies. Once a move is
+specified, choose its signs by the procedure of
+Lemma~\ref{lem:half}. The next move may depend on this choice.
+
+\paragraph{Deleting increments.}
+At completion $v/2\in2^{j-1}P(\cM)$ has entries
+$\lfloor n_e^{(j)}/2\rfloor+\ind_{\{e\in R\}}$.
+Use the retained positive signs $J\subseteq R$ to set
+\[
+        n_e^{(j-1)}=\lfloor n_e^{(j)}/2\rfloor+
+                                     \ind_{\{e\in J\}}.
+\]
+Downward closure proves the induction invariant. In particular
+$n^{(0)}$ is the indicator of an independent set $I$.
+
+\paragraph{Prize and all cuts.}
+When $\Lambda\ge\Lambda_0$, \eqref{eq:halfprize} implies
+\[
+ p^\top n^{(j-1)}\ge\tfrac12 p^\top n^{(j)}-\eps_j p(O_j)
+             \ge(1/2-\eps_j)p^\top n^{(j)} .
+\]
+Consequently
+\[
+ p(I)\ge (1-\eta/4)P\prod_{j=1}^h(1-2\eps_j)
+      \ge (1-\eta/4)(1-\pi^2\eta/48)P\ge(1-\eta)P .
+\]
+For any $\Lambda\ge1$ and original string $s$, write $D=D(s)$.
+Since $(1/2+\eps_j)/(1-\eps_j)\le1/2+2\eps_j$, the cut bound
+\eqref{eq:halfcut} for the increments gives
+\[
+ n^{(j-1)}(D)\le(1/2+2\eps_j)n^{(j)}(D)
+                    +\frac{C_j k(s)}{1-\eps_j}.
+\]
+The products of $1+4\eps_j$ are bounded by $\exp(\pi^2/24)$.
+Iterating yields, simultaneously for all $s$,
+\[
+ |I\cap D|\le \exp(\pi^2/24)
+     \left(\bar x(D)+k(s)\sum_{j=1}^h
+               \frac{2^{1-j}\Lambda(16j^2/\eta)^{20}}{1-\eps_j}\right).
+\]
+The sum is $O(\Lambda\eta^{-20})$ since
+$\sum_{j\ge1}2^{-j}j^{40}<\infty$.
+
+\paragraph{Uniform choice of the constant.}
+Try $\Lambda=1,2,4,\ldots$ through the first power at least $m_0$.
+Take the first output meeting the prize threshold $(1-\eta)P$.
+If the list includes a guess at least $\Lambda_0$, the first such
+guess succeeds and is at most $2\Lambda_0$. Otherwise
+$m_0<\Lambda_0$, and every set satisfies $|I\cap D|\le m_0 k(s)$
+on the original list. If all guesses fail, take the maximum-prize
+independent set on the original ground set by matroid greedy.
+Its prize is at least $P$ because $x$ is fractionally
+independent. Thus the procedure needs no numerical bound from
+the light-spanner theorem and always satisfies \eqref{eq:ordered}.
+
+There are $O(1+\log m_0)$ guesses and $O(\log(2m/\eta))$ levels,
+with at most $m$ moves in each. The counts are binary integers
+at most $2^h<8m/\eta$. The programs and feasibility tests have
+polynomial bit complexity as established above, since
+$1/\eps_j=16j^2/\eta$. No denominator expansion is used.
+Together with the reference tree reduction this proves the
+theorem for rational data. For real data the existence claim
+follows by rational approximation in the polyhedron of feasible
+$(x,p)$ and a subsequence with constant output. One may also
+approximate $\eta$ by rationals in $(0,1)$. The bounds pass to the limit.
+\end{proof}
+
+\begin{thebibliography}{9}
+\bibitem{BZ}
+J.~Blauth and R.~Zenklusen.
+\newblock \href{https://arxiv.org/abs/2611.18399}{A framework for cost-preserving
+rounding with applications to laminar thin trees}.
+\newblock 2026.
+\newblock \url{https://arxiv.org/abs/2611.18399}.
+\bibitem{dKV}
+E. de Klerk and F. Vallentin.
+\href{https://doi.org/10.1137/15M103114X}{On the Turing model complexity
+of interior point methods for semidefinite programming}.
+SIAM Journal on Optimization 26 (2016), 1944--1961.
+\newblock \url{https://doi.org/10.1137/15M103114X}.
+\bibitem{EJ}
+E. Ezeunala and H. Jiang.
+\href{https://arxiv.org/abs/2609.17266v2}{Kadison--Singer in
+deterministic polynomial time}. 2026, Theorem~1.1.
+\newblock \url{https://arxiv.org/abs/2609.17266v2}.
+\bibitem{GLS}
+M. Gr\"otschel, L. Lov\'asz and A. Schrijver.
+\href{https://doi.org/10.1007/978-3-642-78240-4}{\emph{Geometric
+Algorithms and Combinatorial Optimization}}.
+Springer, 1993. Chapter~3,
+Theorem~3.2.1 and Lemma~3.2.10.
+\newblock \url{https://doi.org/10.1007/978-3-642-78240-4}.
+\bibitem{GLS81}
+M.~Gr\"otschel, L.~Lov\'asz and A.~Schrijver.
+\newblock \href{https://doi.org/10.1007/BF02579273}{The ellipsoid method and its
+consequences in combinatorial optimization}.
+\newblock \emph{Combinatorica}, 1:169--197, 1981.
+\newblock \url{https://doi.org/10.1007/BF02579273}.
+\bibitem{IFF}
+S. Iwata, L. Fleischer and S. Fujishige.
+\href{https://doi.org/10.1145/502090.502096}{A
+combinatorial strongly polynomial algorithm for minimizing
+submodular functions}. Journal of the ACM 48 (2001), 761--777,
+Theorem~3.7.
+\newblock \url{https://doi.org/10.1145/502090.502096}.
+\bibitem{LS}
+H. Le and S. Solomon.
+\href{https://doi.org/10.1145/3564246.3585185}{A unified framework for light
+spanners}. In \emph{STOC}, pages 295--308, 2023.
+Definition~1.9 and Theorem~1.10(2) of the arXiv version
+\href{https://arxiv.org/abs/2008.10582}{arXiv:2008.10582}.
+\newblock \url{https://doi.org/10.1145/3564246.3585185}.
+\bibitem{AS}
+A.~A. Ageev and M.~I. Sviridenko.
+\newblock \href{https://doi.org/10.1023/B:JOCO.0000038913.96607.c2}{Pipage rounding: A new method of constructing algorithms with proven performance guarantee}.
+\newblock \emph{Journal of Combinatorial Optimization}, 8:307--328, 2004.
+\newblock \url{https://doi.org/10.1023/B:JOCO.0000038913.96607.c2}.
+\bibitem{Christiano}
+P.~Christiano.
+\newblock \href{https://doi.org/10.1145/2591796.2591880}{Online local learning via semidefinite programming}.
+\newblock In \emph{STOC}, pages 468--474, 2014.
+\newblock Lemmas are numbered as in the arXiv version
+\href{https://arxiv.org/abs/1403.5287}{arXiv:1403.5287}.
+\newblock \url{https://doi.org/10.1145/2591796.2591880}.
+\bibitem{Edmonds}
+J.~Edmonds.
+\newblock \href{https://doi.org/10.1007/978-3-540-68279-0_7}{Matroid partition}.
+\newblock In \emph{50 Years of Integer Programming 1958--2008},
+Springer, 2010.
+\newblock \url{https://doi.org/10.1007/978-3-540-68279-0_7}.
+\bibitem{HO}
+N.~J.~A. Harvey and N.~Olver.
+\newblock \href{https://doi.org/10.1137/1.9781611973402.69}{Pipage rounding, pessimistic estimators and matrix concentration}.
+\newblock In \emph{SODA}, pages 926--945, 2014.
+\newblock \url{https://doi.org/10.1137/1.9781611973402.69}.
+\bibitem{OpenAI}
+OpenAI.
+\newblock \href{https://github.com/openai/math/tree/main/preprints/A-polynomial-time-construction-of-strong-thin-trees-September-23-2026}{A polynomial-time construction of strong thin trees}.
+\newblock 2026.
+\newblock \url{https://github.com/openai/math/tree/main/preprints/A-polynomial-time-construction-of-strong-thin-trees-September-23-2026}.
+\bibitem{Terao}
+T.~Terao.
+\newblock \href{https://doi.org/10.4230/LIPIcs.ICALP.2023.104}{Faster matroid partition algorithms}.
+\newblock In \emph{ICALP}, pages 104:1--104:20, 2023.
+\newblock \url{https://doi.org/10.4230/LIPIcs.ICALP.2023.104}.
+\end{thebibliography}
+
+\end{document}

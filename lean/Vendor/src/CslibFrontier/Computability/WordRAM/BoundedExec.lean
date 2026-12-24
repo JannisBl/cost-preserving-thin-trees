@@ -1,0 +1,598 @@
+/-
+Copyright (c) 2026 Renfei Zhou. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Renfei Zhou
+-/
+
+module
+-- upstream: candidate
+
+public import CslibFrontier.Init
+public import CslibFrontier.Computability.WordRAM.GhostLoop
+public import CslibFrontier.Computability.WordRAM.Glue.Basic
+public import CslibFrontier.Computability.WordRAM.MapOp
+public import CslibFrontier.Computability.WordRAM.RegisterCopy
+public import CslibFrontier.Computability.WordRAM.Subroutine
+import CslibFrontier.Computability.WordRAM.SymbolicExec
+
+/-!
+# Frontier-bounded structured word-RAM executions
+
+`Cslib.WordRAM.Exec` and `Cslib.WordRAM.ExecWithin` evaluate memory loads and stores on an
+unbounded cell array `ℕ → ℕ` without checking an allocation frontier. On the Resizable Word RAM,
+by contrast, `load` and `store` succeed only at addresses strictly below the current hardware
+word frontier `frontier`.
+
+The generic structured semantics specialized to `boundedInstructionSet` gives `ExecBoundedExact`
+and its time-bounded form `ExecBounded`. Each `load d a` and `store a s` faults when its address
+`x.regs a` reaches or exceeds the fixed bound `L`. Pairing `Realization.Realizes` with
+`Realization.RealizesBounded` allows every non-allocating `Memory.Prog` client compiled by `realize`
+to lift directly to the Resizable Word RAM (`RDemonicExec.of_execBounded`) without
+duplicating the compiler or modifying `CslibFrontier/Tactic/Realize.lean`.
+
+## Main definitions
+
+* `Cslib.WordRAM.IsRegOnlyOp`, `Cslib.WordRAM.IsRegOnlyCode`: predicates for data instructions and
+  structured programs that perform no memory accesses (`load` or `store`) and no `rand` sampling.
+* `Cslib.WordRAM.Op.BoundedAccess`: side condition requiring `x.regs a < L` on `load` and `store`.
+* `Cslib.WordRAM.ExecBoundedExact`, `Cslib.WordRAM.ExecBounded`: exact-step and bounded-step
+  structured executions whose memory accesses stay strictly below `L`.
+
+## Main results
+
+* `Cslib.WordRAM.ExecBounded.toExecWithin`: forget the address bound `L` back to `ExecWithin`.
+* `Cslib.WordRAM.ExecBounded.mono_bound`: enlarge the address bound `L₁ ≤ L₂`.
+* `Cslib.WordRAM.ExecBounded.of_execWithin_regOnly`: lift any register-only `ExecWithin` execution
+  to `ExecBounded` at an arbitrary bound `L`.
+* `Cslib.WordRAM.ExecBounded.mapSimulates`: transport frontier-bounded executions along any
+  defined-evaluation basis simulation `Basis.Simulates`.
+* `Cslib.WordRAM.SubroutineCode.zeroFillCode_execBounded`: frontier-bounded execution of
+  `SubroutineCode.zeroFillCode`.
+
+## References
+
+* [Hagerup1998] Torben Hagerup, *Sorting and Searching on the Word RAM*, STACS 1998 (standard
+  word-RAM register and memory instruction semantics).
+* [KuszmaulLiangZhou2026] William Kuszmaul, Jingxun Liang, and Renfei Zhou, *Succinct Dynamic
+  Rank/Select: Bypassing the Tree-Structure Bottleneck*, SODA 2026 (`arXiv:2510.19175v1`,
+  Section 5.1, PDF p. 16 / printed p. 15: memory accesses restricted to the active word prefix).
+-/
+
+@[expose] public section
+
+namespace Cslib.WordRAM
+
+variable {B B' : Basis} {r : ℕ}
+
+/-! ## Register-only instructions and bounded memory access -/
+
+/-- Whether a data instruction accesses only registers (neither `load` nor `store`). -/
+def IsRegOnlyOp : Op B r → Prop
+  | .const _ _ | .copy _ _ | .alu _ _ _ => True
+  | .load _ _ | .store _ _ => False
+
+instance decidableIsRegOnlyOp (o : Op B r) : Decidable (IsRegOnlyOp o) := by
+  cases o <;> unfold IsRegOnlyOp <;> infer_instance
+
+/-- Whether a structured `Code B r` uses only register instructions (no `load`, `store`, or
+`rand`). -/
+def IsRegOnlyCode : Code B r → Prop
+  | .op o => IsRegOnlyOp o
+  | .seq c₁ c₂ => IsRegOnlyCode c₁ ∧ IsRegOnlyCode c₂
+  | .branch _ pos neg => IsRegOnlyCode pos ∧ IsRegOnlyCode neg
+  | .skip => True
+  | .loop _ body | .loopUntil _ body => IsRegOnlyCode body
+  | .rand _ _ => False
+
+instance decidableIsRegOnlyCode : (c : Code B r) → Decidable (IsRegOnlyCode c)
+  | .op o => inferInstanceAs (Decidable (IsRegOnlyOp o))
+  | .seq c₁ c₂ =>
+    have := decidableIsRegOnlyCode c₁
+    have := decidableIsRegOnlyCode c₂
+    inferInstanceAs (Decidable (_ ∧ _))
+  | .branch _ pos neg =>
+    have := decidableIsRegOnlyCode pos
+    have := decidableIsRegOnlyCode neg
+    inferInstanceAs (Decidable (_ ∧ _))
+  | .skip => isTrue trivial
+  | .loop _ body | .loopUntil _ body => decidableIsRegOnlyCode body
+  | .rand _ _ => isFalse id
+
+/-- Every `Code.IsGlue` fragment is register-only. -/
+theorem Code.IsGlue.isRegOnlyCode {c : Code B r} (h : c.IsGlue) : IsRegOnlyCode c := by
+  induction c with
+  | op o => cases o <;> simp_all [Code.IsGlue, IsRegOnlyCode, IsRegOnlyOp]
+  | seq _ _ iha ihb | branch _ _ _ iha ihb => exact ⟨iha h.1, ihb h.2⟩
+  | skip => trivial
+  | loop | loopUntil | rand => exact h.elim
+
+/-- `copyBank` uses only register-copy instructions. -/
+theorem copyBank_isRegOnlyCode {k : ℕ} (src dst : Fin k → Fin r) (idle : Fin r) :
+    IsRegOnlyCode (copyBank (B := B) src dst idle) := by
+  induction k with
+  | zero => trivial
+  | succ _ ih => exact ⟨trivial, ih _ _⟩
+
+/-- Data instruction `o` accesses only memory addresses strictly below `L` when evaluated at `x`. -/
+def Op.BoundedAccess (L : ℕ) : Op B r → Data r → Prop
+  | .const _ _, _ | .copy _ _, _ | .alu _ _ _, _ => True
+  | .load _ a, x | .store a _, x => x.regs a < L
+
+instance decidableBoundedAccess (L : ℕ) (o : Op B r) (x : Data r) :
+    Decidable (o.BoundedAccess L x) := by
+  cases o <;> unfold Op.BoundedAccess <;> infer_instance
+
+theorem Op.BoundedAccess.mono {L₁ L₂ : ℕ} {o : Op B r} {x : Data r}
+    (hL : L₁ ≤ L₂) (h : o.BoundedAccess L₁ x) : o.BoundedAccess L₂ x := by
+  cases o <;> simp only [Op.BoundedAccess] at h ⊢ <;> omega
+
+theorem Op.BoundedAccess.of_isRegOnly {L : ℕ} {o : Op B r} {x : Data r}
+    (ho : IsRegOnlyOp o) : o.BoundedAccess L x := by
+  cases o <;> simp_all [IsRegOnlyOp, Op.BoundedAccess]
+
+theorem Op.boundedAccess_mapSimulates_iff (ψ : B.Simulates B') (L : ℕ) (o : Op B r) (x : Data r) :
+    (o.mapSimulates ψ).BoundedAccess L x ↔ o.BoundedAccess L x := by
+  cases o <;> rfl
+
+/-! ## Exact and bounded executions with address bound `L` -/
+
+/-- The Word-RAM instruction set at address bound `L`. Data instructions fault when their
+address check fails. Random draws fault in deterministic execution. -/
+abbrev boundedInstructionSet (w L : ℕ) (B : Basis) (r : ℕ) : Program.InstructionSet :=
+  { instructionSet w B r with
+    eval := fun
+      | .inl o, x => if o.BoundedAccess L x then o.eval w x else none
+      | .inr _, _ => none }
+
+/-- A bounded data step succeeds exactly when the access is in bounds and ordinary evaluation
+produces the same next state. -/
+theorem boundedInstructionSet_eval_eq_some {w L : ℕ} {o : Op B r} {x y : Data r} :
+    (boundedInstructionSet w L B r).eval (.inl o) x = some y ↔
+      o.BoundedAccess L x ∧ o.eval w x = some y := by
+  by_cases hb : o.BoundedAccess L x <;> simp [boundedInstructionSet, hb]
+
+/-- At word size `w`, execute `c` with exact generic control-flow costs and require every
+accessed address to lie strictly below `L`. -/
+abbrev ExecBoundedExact (w L : ℕ) (c : Code B r) := Program.Exec (boundedInstructionSet w L B r) c
+
+/-- `ExecBounded w L c x y T`: at word size `w`, the structured program `c` leads from data `x`
+to data `y` within `T` instructions while every `load` or `store` accesses an address `< L`. -/
+def ExecBounded (w L : ℕ) (c : Code B r) (x y : Data r) (T : ℕ) : Prop :=
+  ∃ n ≤ T, ExecBoundedExact w L c x y n
+
+namespace ExecBoundedExact
+
+variable {w L L₁ L₂ n : ℕ} {c : Code B r} {x y : Data r}
+
+/-- The empty program accesses no memory and costs zero. -/
+theorem skip {x : Data r} : ExecBoundedExact (B := B) w L .skip x x 0 :=
+  Program.Exec.skip (I := boundedInstructionSet w L B r)
+
+/-- A data instruction whose memory access (if any) is `< L` takes `1` instruction. -/
+theorem op {o : Op B r} {x y : Data r}
+    (hb : o.BoundedAccess L x) (he : o.eval w x = some y) : ExecBoundedExact w L (.op o) x y 1 :=
+  Program.Exec.op (I := boundedInstructionSet w L B r) (o := .inl o)
+    (boundedInstructionSet_eval_eq_some.mpr ⟨hb, he⟩)
+
+/-- Sequencing adds the instruction counts. -/
+theorem seq {c₁ c₂ : Code B r} {x y z : Data r} {m n : ℕ} :
+    ExecBoundedExact w L c₁ x y m → ExecBoundedExact w L c₂ y z n →
+    ExecBoundedExact w L (.seq c₁ c₂) x z (m + n) :=
+  Program.Exec.seq (I := boundedInstructionSet w L B r)
+
+/-- Positive branch of a conditional adds `1` instruction. -/
+theorem branch_pos {c : Cond r} {pos neg : Code B r} {x y : Data r} {n : ℕ} :
+    c.Holds x → ExecBoundedExact w L pos x y n →
+    ExecBoundedExact w L (.branch c pos neg) x y (n + 1) :=
+  Program.Exec.branch_pos (I := boundedInstructionSet w L B r)
+
+/-- Negative branch of a conditional adds `2` instructions. -/
+theorem branch_neg {c : Cond r} {pos neg : Code B r} {x y : Data r} {n : ℕ} :
+    ¬c.Holds x → ExecBoundedExact w L neg x y n →
+    ExecBoundedExact w L (.branch c pos neg) x y (n + 2) :=
+  Program.Exec.branch_neg (I := boundedInstructionSet w L B r)
+
+/-- Exiting a while loop takes `2` instructions. -/
+theorem loop_exit {c : Cond r} {body : Code B r} {x : Data r} :
+    ¬c.Holds x → ExecBoundedExact w L (.loop c body) x x 2 :=
+  Program.Exec.loop_exit (I := boundedInstructionSet w L B r)
+
+/-- One iteration of a while loop followed by the rest adds `m + n + 2` instructions. -/
+theorem loop_iter {c : Cond r} {body : Code B r} {x y z : Data r} {m n : ℕ} :
+    c.Holds x → ExecBoundedExact w L body x y m →
+    ExecBoundedExact w L (.loop c body) y z n →
+    ExecBoundedExact w L (.loop c body) x z (m + n + 2) :=
+  Program.Exec.loop_iter (I := boundedInstructionSet w L B r)
+
+/-- An until-loop exits when its condition holds, paying for one conditional jump. -/
+theorem loopUntil_exit {c : Cond r} {body : Code B r} {x : Data r} :
+    c.Holds x → ExecBoundedExact w L (.loopUntil c body) x x 1 :=
+  Program.Exec.loopUntil_exit (I := boundedInstructionSet w L B r)
+
+/-- An until-loop iteration pays for the body, the remaining iterations and two jumps. -/
+theorem loopUntil_iter {c : Cond r} {body : Code B r} {x y z : Data r} {m n : ℕ} :
+    ¬c.Holds x → ExecBoundedExact w L body x y m →
+    ExecBoundedExact w L (.loopUntil c body) y z n →
+    ExecBoundedExact w L (.loopUntil c body) x z (m + n + 2) :=
+  Program.Exec.loopUntil_iter (I := boundedInstructionSet w L B r)
+
+/-- Induction on a bounded execution exposes the address check and ordinary evaluation for
+each executed data instruction. -/
+@[elab_as_elim, induction_eliminator] theorem induct {w L : ℕ}
+    {motive : ∀ {c : Code B r} {a b : Data r} {n}, ExecBoundedExact w L c a b n → Prop}
+    (skip : ∀ {x : Data r}, motive (ExecBoundedExact.skip (x := x)))
+    (op : ∀ {o : Op B r} {a b}, (hb : o.BoundedAccess L a) → (h : o.eval w a = some b) →
+      motive (ExecBoundedExact.op hb h))
+    (seq : ∀ {c d : Code B r} {a b z n m} (h : ExecBoundedExact w L c a b n)
+      (k : ExecBoundedExact w L d b z m),
+      motive h → motive k → motive (ExecBoundedExact.seq h k))
+    (branch_pos : ∀ {t : Cond r} {p q : Code B r} {a b n} (ht : t.Holds a)
+      (h : ExecBoundedExact w L p a b n),
+      motive h → motive (ExecBoundedExact.branch_pos (neg := q) ht h))
+    (branch_neg : ∀ {t : Cond r} {p q : Code B r} {a b n} (ht : ¬t.Holds a)
+      (h : ExecBoundedExact w L q a b n),
+      motive h → motive (ExecBoundedExact.branch_neg (pos := p) ht h))
+    (loop_exit : ∀ {t : Cond r} {c : Code B r} {a} (ht : ¬t.Holds a),
+      motive (ExecBoundedExact.loop_exit (body := c) ht))
+    (loop_iter : ∀ {t : Cond r} {c : Code B r} {a b z n m} (ht : t.Holds a)
+      (h : ExecBoundedExact w L c a b n) (k : ExecBoundedExact w L (.loop t c) b z m),
+      motive h → motive k → motive (ExecBoundedExact.loop_iter ht h k))
+    (loopUntil_exit : ∀ {t : Cond r} {c : Code B r} {a} (ht : t.Holds a),
+      motive (ExecBoundedExact.loopUntil_exit (body := c) ht))
+    (loopUntil_iter : ∀ {t : Cond r} {c : Code B r} {a b z n m} (ht : ¬t.Holds a)
+      (h : ExecBoundedExact w L c a b n) (k : ExecBoundedExact w L (.loopUntil t c) b z m),
+      motive h → motive k → motive (ExecBoundedExact.loopUntil_iter ht h k))
+    {c : Code B r} {a b : Data r} {n} (h : ExecBoundedExact w L c a b n) : motive h := by
+  refine Program.Exec.rec (I := boundedInstructionSet w L B r) (motive := fun _ _ _ _ h => motive h)
+    (@skip) ?_ (@seq) (@branch_pos) (@branch_neg) (@loop_exit) (@loop_iter)
+    (@loopUntil_exit) (@loopUntil_iter) h
+  intro o x y ho
+  cases o with
+  | inl o =>
+    obtain ⟨hb, he⟩ := boundedInstructionSet_eval_eq_some.mp ho
+    exact op hb he
+  | inr _ => cases ho
+
+/-- Forget the address bound `L` to obtain an ordinary `Exec`. -/
+theorem toExec (h : ExecBoundedExact w L c x y n) : Exec w c x y n := by
+  rw [← Program.Code.map_id c]
+  apply Program.Exec.map (I := boundedInstructionSet w L B r) (J := instructionSet w B r)
+    (state := id) (op := id) (test := id) _ (fun _ _ => Iff.rfl) h
+  rintro (o | draw) u v he
+  · exact (boundedInstructionSet_eval_eq_some.mp he).2
+  · exact he
+
+/-- An execution bounded by `L` preserves every memory cell at or above `L`. -/
+theorem mem_eq_of_ge (h : ExecBoundedExact w L c x y n) {a : ℕ} (ha : L ≤ a) :
+    y.mem a = x.mem a := by
+  apply Program.Exec.invariant (fun u : Data r => u.mem a = x.mem a) _ h rfl
+  rintro (o | draw) u v he hu
+  · obtain ⟨hb, ho⟩ := boundedInstructionSet_eval_eq_some.mp he
+    cases o with
+    | const =>
+      obtain ⟨_, rfl⟩ := Data.put_eq_some.1 ho
+      exact hu
+    | copy | load => cases ho; exact hu
+    | alu =>
+      obtain ⟨_, _, _, rfl⟩ := Op.eval_alu_eq_some.1 ho
+      exact hu
+    | store addr src =>
+      cases ho
+      exact (Function.update_of_ne (lt_of_lt_of_le hb ha).ne' _ _).trans hu
+  · cases he
+
+/-- Enlarge the address bound `L₁ ≤ L₂`. -/
+theorem mono_bound (hL : L₁ ≤ L₂) (h : ExecBoundedExact w L₁ c x y n) :
+    ExecBoundedExact w L₂ c x y n := by
+  rw [← Program.Code.map_id c]
+  apply Program.Exec.map (I := boundedInstructionSet w L₁ B r) (J := boundedInstructionSet w L₂ B r)
+    (state := id) (op := id) (test := id) _ (fun _ _ => Iff.rfl) h
+  rintro (o | draw) u v he
+  · obtain ⟨hb, ho⟩ := boundedInstructionSet_eval_eq_some.mp he
+    exact boundedInstructionSet_eval_eq_some.mpr ⟨hb.mono hL, ho⟩
+  · exact he
+
+/-- Lift any register-only `Exec` to `ExecBoundedExact` at an arbitrary bound `L`. -/
+theorem of_exec_regOnly (hc : IsRegOnlyCode c) (h : Exec w c x y n) :
+    ExecBoundedExact w L c x y n := by
+  induction h with
+  | skip => exact .skip
+  | op ho => exact .op (.of_isRegOnly hc) ho
+  | seq _ _ ih₁ ih₂ => exact .seq (ih₁ hc.1) (ih₂ hc.2)
+  | branch_pos hcond _ ih => exact .branch_pos hcond (ih hc.1)
+  | branch_neg hcond _ ih => exact .branch_neg hcond (ih hc.2)
+  | loop_exit hcond => exact .loop_exit hcond
+  | loop_iter hcond _ _ ihb ihl => exact .loop_iter hcond (ihb hc) (ihl hc)
+  | loopUntil_exit hcond => exact .loopUntil_exit hcond
+  | loopUntil_iter hcond _ _ ihb ihl => exact .loopUntil_iter hcond (ihb hc) (ihl hc)
+
+/-- Every deterministic execution from `w`-bounded data automatically accesses addresses
+strictly below `2 ^ w`. -/
+theorem of_exec_bounded (hx : x.Bounded w) (h : Exec w c x y n) :
+    ExecBoundedExact w (2 ^ w) c x y n := by
+  induction h with
+  | skip => exact .skip
+  | @op op a b ho =>
+    exact .op (by cases op with
+      | const | copy | alu => trivial
+      | load _ addr | store addr _ => exact hx.1 addr) ho
+  | seq h₁ _ ih₁ ih₂ => exact (ih₁ hx).seq (ih₂ (h₁.bounded hx))
+  | branch_pos hcond _ ih => exact .branch_pos hcond (ih hx)
+  | branch_neg hcond _ ih => exact .branch_neg hcond (ih hx)
+  | loop_exit hcond => exact .loop_exit hcond
+  | loop_iter hcond h₁ _ ihb ihl => exact .loop_iter hcond (ihb hx) (ihl (h₁.bounded hx))
+  | loopUntil_exit hcond => exact .loopUntil_exit hcond
+  | loopUntil_iter hcond h₁ _ ihb ihl => exact .loopUntil_iter hcond (ihb hx) (ihl (h₁.bounded hx))
+
+/-- Transport `ExecBoundedExact` along a defined-evaluation basis simulation. -/
+theorem mapSimulates (ψ : B.Simulates B') (h : ExecBoundedExact w L c x y n) :
+    ExecBoundedExact w L (c.mapSimulates ψ) x y n := by
+  apply Program.Exec.map (I := boundedInstructionSet w L B r) (J := boundedInstructionSet w L B' r)
+    (state := id) (test := id) (op := Sum.map (Op.mapSimulates ψ) id) _ (fun _ _ => Iff.rfl) h
+  rintro (o | draw) u v he
+  · obtain ⟨hb, ho⟩ := boundedInstructionSet_eval_eq_some.mp he
+    exact boundedInstructionSet_eval_eq_some.mpr
+      ⟨(Op.boundedAccess_mapSimulates_iff ψ L _ _).mpr hb, Op.eval_mapSimulates_of_some ψ ho⟩
+  · exact he
+
+/-- Every exact execution within `n` instructions is a bounded execution within `n`. -/
+theorem within (h : ExecBoundedExact w L c x y n) : ExecBounded w L c x y n :=
+  ⟨n, le_rfl, h⟩
+
+/-- Word-boundedness is preserved along `ExecBoundedExact`. -/
+theorem bounded (h : ExecBoundedExact w L c x y n) (hx : x.Bounded w) : y.Bounded w :=
+  h.toExec.bounded hx
+
+/-- Unwritten registers keep their values along `ExecBoundedExact`. -/
+theorem regs_eq {reg : Fin r} (h : ExecBoundedExact w L c x y n) (hp : c.Preserves reg) :
+    y.regs reg = x.regs reg :=
+  h.toExec.regs_eq hp
+
+/-- A frontier-bounded structured execution is a run of any containing flat program. -/
+theorem runs {p : Program B r} {pc : ℕ} (h : ExecBoundedExact w L c x y n)
+    (hp : p.Contains pc (c.assemble pc)) : Runs w p ⟨pc, x⟩ ⟨pc + c.size, y⟩ n :=
+  h.toExec.runs hp
+
+/-- A frontier-bounded structured execution followed by `halt out` is a halting run. -/
+theorem executes (h : ExecBoundedExact w L c x y n) (out : Fin r) :
+    Executes w (c.program out) ⟨0, x⟩ (y.regs out) (n + 1) :=
+  h.toExec.executes out
+
+end ExecBoundedExact
+
+namespace ExecBounded
+
+variable {w L L₁ L₂ T T₁ T₂ : ℕ} {c c₁ c₂ pos neg body : Code B r} {cond : Cond r}
+  {x y z : Data r} {d i j a s : Fin r}
+
+/-- Forget the address bound `L` to obtain `ExecWithin`. -/
+theorem toExecWithin (h : ExecBounded w L c x y T) : ExecWithin w c x y T :=
+  let ⟨n, hn, he⟩ := h
+  ⟨n, hn, he.toExec⟩
+
+instance instCoeOutExec (w L : ℕ) (c : Code B r) (x y : Data r) (n : ℕ) :
+    CoeOut (ExecBoundedExact w L c x y n) (Exec w c x y n) :=
+  ⟨ExecBoundedExact.toExec⟩
+
+instance instCoeOutExecWithin (w L : ℕ) (c : Code B r) (x y : Data r) (T : ℕ) :
+    CoeOut (ExecBounded w L c x y T) (ExecWithin w c x y T) :=
+  ⟨ExecBounded.toExecWithin⟩
+
+/-- Enlarge the instruction budget `T ≤ T₂`. -/
+theorem mono (h : ExecBounded w L c x y T) (hT : T ≤ T₂) : ExecBounded w L c x y T₂ :=
+  Program.ExecWithin.mono (I := boundedInstructionSet w L B r) h hT
+
+/-- Enlarge the address bound `L₁ ≤ L₂`. -/
+theorem mono_bound (hL : L₁ ≤ L₂) (h : ExecBounded w L₁ c x y T) :
+    ExecBounded w L₂ c x y T :=
+  let ⟨n, hn, he⟩ := h
+  ⟨n, hn, he.mono_bound hL⟩
+
+/-- Lift any register-only `ExecWithin` execution to `ExecBounded` at an arbitrary bound `L`. -/
+theorem of_execWithin_regOnly (hc : IsRegOnlyCode c) (h : ExecWithin w c x y T) :
+    ExecBounded w L c x y T :=
+  let ⟨n, hn, he⟩ := h
+  ⟨n, hn, ExecBoundedExact.of_exec_regOnly hc he⟩
+
+/-- Word-boundedness is preserved along `ExecBounded`. -/
+theorem bounded (h : ExecBounded w L c x y T) (hx : x.Bounded w) : y.Bounded w :=
+  h.toExecWithin.bounded hx
+
+/-- Unwritten registers keep their values along `ExecBounded`. -/
+theorem regs_eq {reg : Fin r} (h : ExecBounded w L c x y T) (hp : c.Preserves reg) :
+    y.regs reg = x.regs reg :=
+  h.toExecWithin.regs_eq hp
+
+/-- Transport `ExecBounded` along a defined-evaluation basis simulation. -/
+theorem mapSimulates (ψ : B.Simulates B') (h : ExecBounded w L c x y T) :
+    ExecBounded w L (c.mapSimulates ψ) x y T :=
+  let ⟨n, hn, he⟩ := h
+  ⟨n, hn, he.mapSimulates ψ⟩
+
+/-- Single data instruction with bounded access. -/
+theorem op {o : Op B r} (hb : o.BoundedAccess L x) (ho : o.eval w x = some y) :
+    ExecBounded w L (.op o) x y 1 :=
+  (ExecBoundedExact.op hb ho).within
+
+/-- Constant load into register `d`. -/
+theorem const {v : ℕ} (h : Fits w v) :
+    ExecBounded (B := B) w L (.op (.const d v)) x (x.set d v) 1 :=
+  op trivial (Data.put_of_fits h)
+
+/-- ALU operation into register `d`. -/
+theorem alu {f : B.Op} {args : Fin (B.Arity f) → Fin r} {v : ℕ}
+    (hf : B.interp w f (x.regs ∘ args) = some v) (h : Fits w v) :
+    ExecBounded w L (.op (.alu f d args)) x (x.set d v) 1 :=
+  op trivial (by rw [Op.eval_alu, hf]; exact Data.put_of_fits h)
+
+/-- Register copy into register `d`. -/
+theorem copy : ExecBounded (B := B) w L (.op (.copy d s)) x (x.set d (x.regs s)) 1 :=
+  op trivial rfl
+
+/-- Memory load from an address `x.regs a < L`. -/
+theorem load (ha : x.regs a < L) :
+    ExecBounded (B := B) w L (.op (.load d a)) x (x.set d (x.mem (x.regs a))) 1 :=
+  op ha rfl
+
+/-- Memory store to an address `x.regs a < L`. -/
+theorem store (ha : x.regs a < L) :
+    ExecBounded (B := B) w L (.op (.store a s)) x (x.write (x.regs a) (x.regs s)) 1 :=
+  op ha rfl
+
+/-- Standard binary operation into register `d`. -/
+theorem bin {f : BinOp} (h : Fits w (f.eval (x.regs i) (x.regs j))) :
+    ExecBounded w L (.op (.bin f d i j)) x (x.set d (f.eval (x.regs i) (x.regs j))) 1 :=
+  op trivial (Data.put_of_fits h)
+
+/-- Word-width read into register `d`. -/
+theorem width : ExecBounded w L (.op (.width d)) x (x.set d w) 1 :=
+  op trivial (Op.eval_width w d x)
+
+/-- Sequential composition of frontier-bounded executions. -/
+theorem seq (h₁ : ExecBounded w L c₁ x y T₁) (h₂ : ExecBounded w L c₂ y z T₂) :
+    ExecBounded w L (.seq c₁ c₂) x z (T₁ + T₂) :=
+  Program.ExecWithin.seq (I := boundedInstructionSet w L B r) h₁ h₂
+
+/-- Positive branch of a conditional. -/
+theorem branch_pos (hc : cond.Holds x) (h : ExecBounded w L pos x y T) :
+    ExecBounded w L (.branch cond pos neg) x y (T + 1) :=
+  Program.ExecWithin.branch_pos (I := boundedInstructionSet w L B r) hc h
+
+/-- Negative branch of a conditional. -/
+theorem branch_neg (hc : ¬cond.Holds x) (h : ExecBounded w L neg x y T) :
+    ExecBounded w L (.branch cond pos neg) x y (T + 2) :=
+  Program.ExecWithin.branch_neg (I := boundedInstructionSet w L B r) hc h
+
+/-- Conditional with a shared bound on both alternatives. -/
+theorem branch (hpos : cond.Holds x → ExecBounded w L pos x y T)
+    (hneg : ¬cond.Holds x → ExecBounded w L neg x y T) :
+    ExecBounded w L (.branch cond pos neg) x y (T + 2) :=
+  Program.ExecWithin.branch (I := boundedInstructionSet w L B r) hpos hneg
+
+/-- Exiting a loop when the condition fails takes at most `2` instructions. -/
+theorem loop_exit (hc : ¬cond.Holds x) : ExecBounded w L (.loop cond body) x x 2 :=
+  Program.ExecWithin.loop_exit (I := boundedInstructionSet w L B r) hc
+
+/-- One loop iteration followed by the rest adds `T₁ + 2` instructions to the bound. -/
+theorem loop_iter (hc : cond.Holds x) (h₁ : ExecBounded w L body x y T₁)
+    (h₂ : ExecBounded w L (.loop cond body) y z T₂) :
+    ExecBounded w L (.loop cond body) x z (T₁ + T₂ + 2) :=
+  Program.ExecWithin.loop_iter (I := boundedInstructionSet w L B r) hc h₁ h₂
+
+/-- Loop through explicit states `xs 0, …, xs k` under address bound `L`. -/
+theorem loop (xs : ℕ → Data r) (k T : ℕ) (hc : ∀ i < k, cond.Holds (xs i))
+    (hk : ¬cond.Holds (xs k)) (hbody : ∀ i < k, ExecBounded w L body (xs i) (xs (i + 1)) T) :
+    ExecBounded w L (.loop cond body) (xs 0) (xs k) (k * (T + 2) + 2) := by
+  induction k generalizing xs with
+  | zero => simpa using loop_exit hk
+  | succ k ih =>
+    have hstep := loop_iter (hc 0 (by omega)) (hbody 0 (by omega))
+      (ih (fun i => xs (i + 1)) (fun i hi => hc (i + 1) (by omega)) hk
+        (fun i hi => hbody (i + 1) (by omega)))
+    exact hstep.mono (by rw [Nat.succ_mul]; omega)
+
+/-- Frontier-bounded counterpart of `ExecWithin.loop_invariant_state_additive`. -/
+theorem loop_invariant_state_additive {σ : Type*} {code : Code B r} {C D : ℕ}
+    (I : ℕ → σ → Data r → Prop) (next : σ → σ) (charge : σ → ℕ)
+    (hexit : ∀ s x, I 0 s x → ¬cond.Holds x)
+    (hbody : ∀ n s x, I (n + 1) s x →
+      cond.Holds x ∧ ∃ y, ExecBounded w L code x y (C * (charge s + 1) + D) ∧
+        I n (next s) y)
+    {n : ℕ} {s : σ} {x : Data r} (hx : I n s x) :
+    ∃ y, ExecBounded w L (.loop cond code) x y
+        (C * iterationSum next charge n s + (C + D + 2) * n + 2) ∧
+      I 0 ((next^[n]) s) y := by
+  induction n generalizing s x with
+  | zero =>
+    refine ⟨x, (loop_exit (hexit s x hx)).mono ?_, hx⟩
+    simp [iterationSum]
+  | succ n ih =>
+    obtain ⟨hc, u, hu, hI⟩ := hbody n s x hx
+    obtain ⟨y, hy, hIy⟩ := ih hI
+    refine ⟨y, (loop_iter hc hu hy).mono ?_, ?_⟩
+    · simp only [iterationSum, Nat.mul_add, Nat.add_mul, Nat.mul_one]
+      omega
+    · simpa only [Function.iterate_succ_apply] using hIy
+
+end ExecBounded
+
+/-- `copyBank` executes within `k + 1` instructions under any address bound `L`. -/
+theorem copyBank_execBounded {k : ℕ} (src dst : Fin k → Fin r) (idle : Fin r)
+    (hi : Function.Injective dst) (hd : ∀ i j, src i ≠ dst j) (w L : ℕ) (x : Data r) :
+    ∃ y, ExecBounded w L (copyBank (B := B) src dst idle) x y (k + 1) ∧
+      y.mem = x.mem ∧ (∀ i, y.regs (dst i) = x.regs (src i)) ∧
+      ∀ j, (∀ i, dst i ≠ j) → y.regs j = x.regs j := by
+  obtain ⟨y, hy, hm, hout, hframe⟩ := copyBank_exec src dst idle hi hd w x
+  exact ⟨y, ExecBounded.of_execWithin_regOnly (copyBank_isRegOnlyCode src dst idle) hy,
+    hm, hout, hframe⟩
+
+/-- Frontier-bounded execution of `P.zeroFillCode` clearing `[base, base + space)` with all
+stores strictly below `base + space`. -/
+theorem SubroutineCode.zeroFillCode_execBounded {r_ds k_init : ℕ}
+    (P : SubroutineCode B r_ds k_init) {w base space : ℕ} {params : Fin k_init → ℕ}
+    (hclear : [P.curReg, P.zeroReg, P.oneReg, P.baseReg, P.frontierReg].Nodup)
+    (hparams : ∀ j, P.initParams j ∉ [P.curReg, P.zeroReg, P.oneReg])
+    (hinc_reg : IsRegOnlyOp P.incCur)
+    (hinc : ∀ {x : Data r_ds}, x.regs P.oneReg = 1 → Fits w (x.regs P.curReg + 1) →
+      P.incCur.eval w x = some (x.set P.curReg (x.regs P.curReg + 1)))
+    {x₁ : Data r_ds}
+    (hx₁ : x₁.Bounded w) (hb₁ : x₁.regs P.baseReg = base)
+    (hfr₁ : x₁.regs P.frontierReg = base + space)
+    (hpar₁ : ∀ j, x₁.regs (P.initParams j) = params j) :
+    ∃ x₂, ExecBounded w (base + space) P.zeroFillCode x₁ x₂ (4 * space + 6) ∧
+      x₂.Bounded w ∧
+      x₂.regs P.baseReg = base ∧
+      x₂.regs P.frontierReg = base + space ∧
+      (∀ j, x₂.regs (P.initParams j) = params j) ∧
+      (∀ a ∈ (Block.mk base space).footprint, x₂.mem a = 0) ∧
+      Modifies (Block.mk base space).footprint x₁.mem x₂.mem := by
+  have hfit_stop : Fits w (base + space) := hfr₁ ▸ hx₁.1 P.frontierReg
+  simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, not_or] at hclear
+  obtain ⟨⟨hcz, hco, hcb, hcf⟩, ⟨hzo, hzb, hzf⟩, ⟨hob, hof⟩, -⟩ := hclear
+  have hpar (j) : ¬P.initParams j = P.curReg ∧ ¬P.initParams j = P.zeroReg ∧
+      ¬P.initParams j = P.oneReg := by
+    simpa only [List.mem_cons, List.not_mem_nil, or_false, not_or] using hparams j
+  by_cases hsp : 0 < space
+  · let x_o := (x₁.set P.zeroReg 0).set P.oneReg 1
+    let x_c := x_o.set P.curReg (x_o.regs P.baseReg)
+    let xs : ℕ → Data r_ds := fun i => ⟨(x_c.set P.curReg (base + i)).regs, clear x₁.mem base i⟩
+    have hloop_body (i : ℕ) (hi : i < space) :
+        ExecBounded w (base + space) (.seq (.op (.store P.curReg P.zeroReg)) (.op P.incCur))
+          (xs i) (xs (i + 1)) 2 := by
+      have hcur : (xs i).regs P.curReg = base + i := by simp [xs]
+      refine (ExecBounded.store (L := base + space) (by rw [hcur]; omega)).seq
+        (ExecBounded.op (.of_isRegOnly hinc_reg) ((hinc ?_ ?_).trans (congrArg some ?_)))
+      · wram_simp [xs, x_c, x_o]
+      · rw [Data.write_regs, hcur]; exact hfit_stop.of_le (by omega)
+      · ext a <;> simp [xs, x_c, x_o, Data.set, Data.write, Function.update_idem, clear_succ,
+          Nat.add_assoc, Function.update_of_ne hzo, Function.update_of_ne (Ne.symm hcz)]
+    have hloop : ExecBounded w (base + space)
+        (.loop (.lt P.curReg P.frontierReg) (.seq (.op (.store P.curReg P.zeroReg)) (.op P.incCur)))
+        x_c (xs space) (space * (2 + 2) + 2) := by
+      refine (show xs 0 = x_c by
+        ext a <;> simp [xs, x_c, x_o, Data.set, Function.update_of_ne (Ne.symm hob),
+          Function.update_of_ne (Ne.symm hzb), hb₁]) ▸
+        ExecBounded.loop xs space 2 (fun i hi => ?_) ?_ hloop_body
+      all_goals simp only [Cond.holds_lt, xs]; wram_simp [x_c, x_o, hfr₁]
+      omega
+    have hbranch : ExecBounded w (base + space) P.zeroFillCode x₁ (xs space) (4 * space + 6) :=
+      (ExecBounded.branch_pos (by simp only [Cond.holds_lt, hb₁, hfr₁]; omega)
+        ((ExecBounded.const (hfit_stop.of_le (Nat.zero_le _))).seq
+          ((ExecBounded.const (hfit_stop.of_le (by omega))).seq
+            (ExecBounded.copy.seq hloop)))).mono (by omega)
+    refine ⟨xs space, hbranch, hbranch.bounded hx₁, by wram_simp [xs, x_c, x_o, hb₁],
+      by wram_simp [xs, x_c, x_o, hfr₁], fun j => ?_,
+      fun a ha => clear_of_owns (Block.mem_footprint.mp ha),
+      fun a ha => clear_of_not_owns (mt Block.mem_footprint.mpr ha)⟩
+    obtain ⟨h₁, h₂, h₃⟩ := hpar j
+    wram_simp [xs, x_c, x_o, hpar₁]
+  · have hbranch : ExecBounded w (base + space) P.zeroFillCode x₁ (x₁.set P.zeroReg 0)
+        (4 * space + 6) :=
+      (ExecBounded.branch_neg (by simp only [Cond.holds_lt, hb₁, hfr₁]; omega)
+        (ExecBounded.const (hfit_stop.of_le (Nat.zero_le _)))).mono (by omega)
+    refine ⟨_, hbranch, hbranch.bounded hx₁, by wram_simp [hb₁], by wram_simp [hfr₁], fun j => ?_,
+      fun a ha => by simp [show space = 0 by omega, Block.footprint] at ha, Modifies.refl _ _⟩
+    obtain ⟨-, h₂, -⟩ := hpar j
+    wram_simp [hpar₁]
+
+end Cslib.WordRAM

@@ -1,0 +1,15 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "ThinTrees.Paper.cost_preserving",
+    "ThinTrees.Paper.exact_marginals",
+    "ThinTrees.Paper.face_preserving",
+    "ThinTrees.Paper.prize_preserving"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}

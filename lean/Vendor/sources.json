@@ -1,0 +1,115 @@
+{
+  "sha256": "51580fffb8eaa63f3b2b5fdb85a3a9b512497a0fa92e2bc9f4e9e758ec667b34",
+  "module_sha256": "0dffcb973a234e0a70fc75cfdc5f426b4fc2e649104f25df7a949fbbacf86b1e",
+  "packages": {
+    "Cslib": {
+      "url": "https://github.com/leanprover/cslib.git",
+      "directory": "pinned-cslib",
+      "commit": "563b555c8d96cd552e9943adf7bf560801c12603",
+      "sha256": "5acde5ad756322a99171dad637ea56dbdd1d2cacabc2db759b912d1647c0c53f"
+    },
+    "CslibFrontier": {
+      "url": "https://github.com/cslib-community/cslib-frontier.git",
+      "directory": "pinned-frontier",
+      "commit": "5e816ba8342765c4069008e6625e332419e23779",
+      "sha256": "67cb36dff563b26659cc7b6befa3d8fdfb5c08dc87be3c746fcc98016a19920e"
+    },
+    "HexArith": {
+      "url": "https://github.com/leanprover/hex-arith.git",
+      "directory": "pinned-hex/HexArith",
+      "commit": "28ee623fae982665bc46301eaa50057c1ead224a",
+      "sha256": "680930d0bd08d215d77f2e0249bbd1d04787262a36d2bb49f6c47bed92edc914"
+    },
+    "HexBareiss": {
+      "url": "https://github.com/leanprover/hex-bareiss.git",
+      "directory": "pinned-hex/HexBareiss",
+      "commit": "fea7d537c14531b3a699530f5c7776f69f0ed9a9",
+      "sha256": "ffd218917728b76bb6b1bd3db5884aa3393db75cf2185f7ea9e8801531d38cfe"
+    },
+    "HexBareissMathlib": {
+      "url": "https://github.com/leanprover/hex-bareiss-mathlib.git",
+      "directory": "pinned-hex/HexBareissMathlib",
+      "commit": "cd1d120172a3476fdb43c4baf0d4e490a57d913a",
+      "sha256": "b448cad548e979979be35c43c1583bcf83d62385598776c5c6f4fc5906358f27"
+    },
+    "HexBasic": {
+      "url": "https://github.com/leanprover/hex-basic.git",
+      "directory": "pinned-hex/HexBasic",
+      "commit": "38d0794d2a3dae4ca080b40e0694d212cc357f33",
+      "sha256": "8f2246d0a5b840d28d46699a3f3b390a53bb2cc2955a4751712490eae5062461"
+    },
+    "HexDeterminant": {
+      "url": "https://github.com/leanprover/hex-determinant.git",
+      "directory": "pinned-hex/HexDeterminant",
+      "commit": "dedc6f2f05b28ebeb66bb74c6d50f8975a67fa2e",
+      "sha256": "96608084859e3009d5d3991c55eb872b76e09c88ed30d81e48fe11ce5b7efd8e"
+    },
+    "HexDeterminantMathlib": {
+      "url": "https://github.com/leanprover/hex-determinant-mathlib.git",
+      "directory": "pinned-hex/HexDeterminantMathlib",
+      "commit": "001818150bfeffc8699696e5ae8733723959292b",
+      "sha256": "177e8b56fd42f3a6cebd0ba0145615916ec84f8814fcb3759b91b4d7d2d7c268"
+    },
+    "HexGramSchmidt": {
+      "url": "https://github.com/leanprover/hex-gram-schmidt.git",
+      "directory": "pinned-hex/HexGramSchmidt",
+      "commit": "b429e7229f1af397373da1da5ad1b06c8f9a8287",
+      "sha256": "e1aee62d7d23eca6d891134ded6dcbe810ee9da75bcccae4c1f6c0e30549406a"
+    },
+    "HexGramSchmidtMathlib": {
+      "url": "https://github.com/leanprover/hex-gram-schmidt-mathlib.git",
+      "directory": "pinned-hex/HexGramSchmidtMathlib",
+      "commit": "c5c8f0561e94b06af7a05e2938ecdc07bc02d325",
+      "sha256": "829f85193486d0396092900dc1c8f975c5ba5c6c91d11bf57aacff2728bc4599"
+    },
+    "HexLLL": {
+      "url": "https://github.com/leanprover/hex-lll.git",
+      "directory": "pinned-hex/HexLLL",
+      "commit": "5676b60afa8401aea99c77091e94152d07e9c222",
+      "sha256": "7a37e8f355047e0343491a76f071bf84c4a2d323aa6656209732ec0e1af7c00b"
+    },
+    "HexLLLMathlib": {
+      "url": "https://github.com/leanprover/hex-lll-theory.git",
+      "directory": "pinned-hex/HexLLLMathlib",
+      "commit": "761108380d7bdae23181785d52703b4883388da1",
+      "sha256": "cbee82078989420e070c3266754e0432bfdf7e21ee2642fe7dccd851fe016ee3"
+    },
+    "HexMatrix": {
+      "url": "https://github.com/leanprover/hex-matrix.git",
+      "directory": "pinned-hex/HexMatrix",
+      "commit": "3ce0f3dcaf3b51a23af13aa15f8524f387aa015f",
+      "sha256": "2fedc4018ce0019126c95cb349e6ea065e960aaeb5948f2be62989d9bf31c145"
+    },
+    "HexMatrixMathlib": {
+      "url": "https://github.com/leanprover/hex-matrix-mathlib.git",
+      "directory": "pinned-hex/HexMatrixMathlib",
+      "commit": "60118ab8450fe128d4eb496ed27a83421081814a",
+      "sha256": "2f5c0ebf3cb3530321c836a997eac0df1a0d22d7f3629552efb203a6837fb10a"
+    },
+    "HexRowReduce": {
+      "url": "https://github.com/leanprover/hex-row-reduce.git",
+      "directory": "pinned-hex/HexRowReduce",
+      "commit": "e0457cf4a48eecc7c78922cef6f5f8616f0e9a42",
+      "sha256": "5d9458369ba5b97f460bb5006d0f8396cf1a59aae98e09840773d030f381aea3"
+    },
+    "HexRowReduceMathlib": {
+      "url": "https://github.com/leanprover/hex-row-reduce-mathlib.git",
+      "directory": "pinned-hex/HexRowReduceMathlib",
+      "commit": "22934275fd44d164042a961a7c181391eca57310",
+      "sha256": "6ee8c1819d03a0ba51446691daa3a1c80a36e332b7c8047a302b8fa6a1dcbc07"
+    },
+    "OAI": {
+      "url": "https://github.com/openai/math.git",
+      "directory": "pinned-math",
+      "commit": "25d68c071b4859f800ddbe07a3d51f37830104d2",
+      "sha256": "68296fab3c6b97b53040b4baac2d5aaceff8ce3a4604615f9fa99be168e8b984",
+      "prefix": "lean/"
+    },
+    "SmoothedSDP": {
+      "url": "https://github.com/TTYmath/SDPFeasibility_Lean.git",
+      "directory": "pinned-sdp",
+      "commit": "0c41fec78ee01ededc0bfe4387f330e11d06c3a5",
+      "sha256": "cb4cb31ad2f13089684bb235894c4e3bc8dc86eae3809ff331c16cc5fe6e4dc2"
+    }
+  }
+}
