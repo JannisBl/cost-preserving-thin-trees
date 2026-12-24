@@ -22,12 +22,12 @@ $c$, we find a spanning tree $T$ in the minimal face containing $x$ such that
 $$
 c(T) \le c^\top x
 \qquad\text{and}\qquad
-|T \cap \delta(S)| \le C\,x(\delta(S))
+|T \cap \delta(S)| \le C x(\delta(S))
 \quad\text{for every } \varnothing \ne S \subsetneq V.
 $$
 
 The constant $C$ is absolute. With the same constant we obtain a distribution
-on at most $\max\{1,|E|\}$ globally $C$-thin trees in the face, with
+on at most $\max \lbrace 1,|E| \rbrace$ globally $C$-thin trees in the face, with
 $\Pr[e \in T] = x_e$ for every edge $e$. For rational inputs, both
 constructions are deterministic and run in polynomial time in the binary
 input length. The distribution has rational weights.
