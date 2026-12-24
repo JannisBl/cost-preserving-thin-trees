@@ -1,0 +1,17 @@
+# Lean build artifacts and dependencies
+.lake/
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.synctex(busy)
+
+# macOS Finder metadata
+.DS_Store
