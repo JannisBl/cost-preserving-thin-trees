@@ -77,7 +77,7 @@ automation:
   methods:
     - method: agent
       models: ["GPT-Astra 6.3"]
-      tool_setup: "Lean 4.38.0-rc1, Lake, Mathlib and CSLib."
+      tool_setup: "Lean 4.38.0-rc2, Lake, Mathlib and CSLib."
   notes: >-
     Jannis Blauth and Rico Zenklusen (both at ETH Zurich)
     provided the prompts. GPT-Astra 6.3 obtained the main

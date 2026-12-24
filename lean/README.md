@@ -79,39 +79,6 @@ Comparator checks the formal statements against the proofs. A reader can
 compare the definitions and the four statements with Section 1 of the
 [manuscript](../manuscript/main.pdf).
 
-<details>
-<summary>Linux troubleshooting for Lean 4.38.0-rc1</summary>
-
-If Bubblewrap reports `Unknown option --cap-drop ALL`, this version of
-Lake has passed the option and its argument as a single string. The
-following Bash command separates them and preserves the sandbox settings.
-Run it in the clean checkout.
-
-```bash
-(
-  set -eu
-  wrapper=$(mktemp "$PWD/.bwrap.XXXXXXXX")
-  trap 'rm -f "$wrapper"' EXIT
-  cat > "$wrapper" <<'EOF'
-#!/usr/bin/env bash
-set -eu
-args=()
-for arg in "$@"; do
-  if [[ "$arg" == "--cap-drop ALL" ]]; then
-    args+=(--cap-drop ALL)
-  else
-    args+=("$arg")
-  fi
-done
-exec bwrap "${args[@]}"
-EOF
-  chmod +x "$wrapper"
-  COMPARATOR_BWRAP="$wrapper" lake comparator --config comparator.json
-)
-```
-
-</details>
-
 ## What is checked
 
 * [CheckStrategy.lean](CheckStrategy.lean) checks the list of 13 declarations
