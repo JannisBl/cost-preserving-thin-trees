@@ -13,5 +13,11 @@
 *.toc
 *.synctex(busy)
 
+# Keep the compiled manuscript even when a parent rule ignores PDFs
+!/manuscript/main.pdf
+
+# Local review prompts
+/promts/
+
 # macOS Finder metadata
 .DS_Store
