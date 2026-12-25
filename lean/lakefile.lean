@@ -51,10 +51,10 @@ private def portEllipsoid (src out : FilePath) : IO Unit := do
 target prepareEllipsoid pkg : Unit := do
   let some dep ← findPackageByName? `SmoothedSDP | error "Missing SmoothedSDP dependency"
   Job.async do
-    portEllipsoid (dep.dir / "SmoothedSDP") (pkg.lakeDir / "ported" / "PortedSDP")
+    portEllipsoid (dep.dir / "SmoothedSDP") (pkg.buildDir / "ported" / "PortedSDP")
 
 lean_lib PortedSDP where
-  srcDir := ".lake/ported"
+  srcDir := ".lake/build/ported"
   needs := #[prepareEllipsoid]
   leanOptions := #[⟨`relaxedAutoImplicit, false⟩, ⟨`maxSynthPendingDepth, 3⟩]
 

@@ -10,7 +10,7 @@ no network access. The build uses three sets of files.
 * Lake provides CSLib directly from its pinned Git revision.
 * [lakefile.lean](../lakefile.lean) reads the pinned SmoothedSDP checkout,
   applies the ellipsoid adaptations below and writes the resulting modules
-  under `.lake/ported/PortedSDP`. The namespace remains `SmoothedSDP`.
+  under `.lake/build/ported/PortedSDP`. The namespace remains `SmoothedSDP`.
   The checkout itself is unchanged.
 
 After building, `python3 Vendor/prepare.py --check` verifies the files

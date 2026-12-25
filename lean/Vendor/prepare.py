@@ -32,7 +32,7 @@ def digest(root, paths, *, deployed=False):
             if name.startswith("Cslib/"):
                 file = CACHE / "packages" / "cslib" / name
             elif name.startswith("SmoothedSDP/"):
-                file = CACHE / "ported" / "PortedSDP" / Path(name).name
+                file = CACHE / "build" / "ported" / "PortedSDP" / Path(name).name
         value.update(name.encode() + b"\0")
         value.update(hashlib.sha256(file.read_bytes()).digest())
     return value.hexdigest()
