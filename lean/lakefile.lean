@@ -9,7 +9,7 @@ package thin_trees where
 require SmoothedSDP from git
   "https://github.com/TTYmath/SDPFeasibility_Lean" @ "0c41fec78ee01ededc0bfe4387f330e11d06c3a5"
 require cslib from git
-  "https://github.com/leanprover/cslib" @ "563b555c8d96cd552e9943adf7bf560801c12603"
+  "https://github.com/leanprover/cslib" @ "347b3f4889e0aa5c21dd66865c61232ef60396d8"
 require "leanprover-community" / "mathlib" @ git "v4.38.0-rc2"
 
 /- Prepare just the ellipsoid library from the pinned upstream checkout.

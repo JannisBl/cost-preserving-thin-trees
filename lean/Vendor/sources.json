@@ -1,12 +1,12 @@
 {
-  "sha256": "51580fffb8eaa63f3b2b5fdb85a3a9b512497a0fa92e2bc9f4e9e758ec667b34",
-  "module_sha256": "0dffcb973a234e0a70fc75cfdc5f426b4fc2e649104f25df7a949fbbacf86b1e",
+  "sha256": "abd97b83f23481b0e7f6de783d00df00bcce99bcdb317d00f8984c94d9b06697",
+  "module_sha256": "c09e47290f0dab9b25595242c3c948c020abb25e25fb0ed5e37e335f91f704d6",
   "packages": {
     "Cslib": {
       "url": "https://github.com/leanprover/cslib.git",
       "directory": "pinned-cslib",
-      "commit": "563b555c8d96cd552e9943adf7bf560801c12603",
-      "sha256": "5acde5ad756322a99171dad637ea56dbdd1d2cacabc2db759b912d1647c0c53f"
+      "commit": "347b3f4889e0aa5c21dd66865c61232ef60396d8",
+      "sha256": "06617b2839ce0acf09fb58a1c576386f6e500dceccd0d4a38a6e9c25a7b2e748"
     },
     "CslibFrontier": {
       "url": "https://github.com/cslib-community/cslib-frontier.git",
